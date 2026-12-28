@@ -1,0 +1,21 @@
+name: unzip-deploy
+on:
+  push:
+    paths: ['godhood-deploy.zip']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  unzip:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Extract
+        run: |
+          unzip -o godhood-deploy.zip
+          rm godhood-deploy.zip
+          git config user.name github-actions
+          git config user.email actions@github.com
+          git add -A
+          git commit -m 'deploy game files' || exit 0
+          git push
