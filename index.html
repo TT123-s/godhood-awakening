@@ -105,9 +105,13 @@
     width:min(560px,92vw); overflow:hidden; display:none; cursor:pointer; z-index:6;
     background:rgba(60,40,8,.72); border:1px solid rgba(255,217,122,.65); border-radius:999px;
     padding:4px 0; font-size:12.5px; font-weight:800; color:#ffe9a8; white-space:nowrap; }
-  #marquee .mqInner { display:inline-block; padding-left:100%; animation:mqScroll 16s linear infinite; }
+  #marquee .mqInner { display:inline-block; padding-left:100%; }
+  #marquee.playing .mqInner { animation-name:mqScroll; animation-timing-function:linear;
+    animation-iteration-count:1; animation-fill-mode:forwards; }
   @keyframes mqScroll { from{transform:translateX(0);} to{transform:translateX(-100%);} }
-  @media (prefers-reduced-motion: reduce) { #marquee .mqInner { animation:none; padding-left:12px; } }
+  @media (prefers-reduced-motion: reduce) {
+    #marquee .mqInner { padding-left:12px; }
+    #marquee.playing .mqInner { animation:none; } }
   .chatList { max-height:46vh; overflow-y:auto; overscroll-behavior:contain; touch-action:pan-y;
     border:1px solid rgba(150,170,255,.3); border-radius:12px; padding:10px 12px;
     background:rgba(10,12,30,.55); margin:10px 0; }
@@ -151,6 +155,37 @@
     background:radial-gradient(ellipse at center, transparent 52%, rgba(255,30,50,.5) 100%);
     opacity:0; transition:opacity .12s; }
   #flash { inset:0; pointer-events:none; z-index:7; background:#fff6dc; opacity:0; }
+  /* 突破過場：UI 淡出＋單一全螢幕 shade 做變暗/閃光/裂紋＋稱謂大字卡＋跳過鈕 */
+  body.csActive .hud { opacity:0 !important; pointer-events:none !important;
+    transition:opacity .35s ease; }
+  body.csActive #cutscene { opacity:1 !important; pointer-events:none !important; }
+  #cutscene { inset:0; z-index:35; display:none; }
+  #csShade { position:absolute; inset:0; background:#050510; opacity:0; }
+  #csShade.crack { background-color:rgba(24,4,44,.55);
+    background-image:
+      linear-gradient(115deg,transparent 46%,rgba(192,132,252,.85) 47%,transparent 48%),
+      linear-gradient(62deg,transparent 58%,rgba(168,85,247,.7) 59%,transparent 60%),
+      linear-gradient(168deg,transparent 34%,rgba(216,180,254,.75) 35%,transparent 36%),
+      linear-gradient(24deg,transparent 72%,rgba(147,51,234,.65) 73%,transparent 74%),
+      linear-gradient(142deg,transparent 82%,rgba(192,132,252,.6) 83%,transparent 84%); }
+  #csTitleWrap { position:absolute; inset:0; display:flex; flex-direction:column;
+    align-items:center; justify-content:center; text-align:center; padding:20px;
+    opacity:0; transform:scale(.92); transition:opacity .3s ease,transform .3s ease; }
+  #csTitleWrap.show { opacity:1; transform:scale(1); }
+  #csKicker { font-size:clamp(13px,2.6vw,17px); font-weight:900; letter-spacing:.5em;
+    text-indent:.5em; color:rgba(243,234,210,.92); text-shadow:0 2px 12px rgba(0,0,0,.9); }
+  #csTitle { margin-top:10px; font-size:clamp(34px,8.5vw,68px); font-weight:900;
+    letter-spacing:.14em; text-indent:.14em; line-height:1.25;
+    text-shadow:0 0 34px currentColor,0 4px 18px rgba(0,0,0,.9); }
+  #csSub { margin-top:12px; font-size:clamp(13px,3vw,17px); font-weight:800;
+    letter-spacing:.18em; color:#f3ead2; text-shadow:0 2px 10px rgba(0,0,0,.95); }
+  #csSkip { position:absolute; right:12px; top:calc(12px + env(safe-area-inset-top,0px));
+    pointer-events:auto; display:none; font:inherit; font-size:14px; font-weight:800;
+    color:#f3ead2; background:rgba(16,18,38,.45); border:1px solid rgba(243,234,210,.5);
+    border-radius:999px; padding:9px 18px; min-height:42px; cursor:pointer;
+    backdrop-filter:blur(4px); -webkit-backdrop-filter:blur(4px); }
+  @media (prefers-reduced-motion: reduce) {
+    #csTitleWrap { transition:opacity .15s ease; transform:none; } }
   /* modal */
   #modalBack { inset:0; z-index:20; display:none; align-items:center; justify-content:center;
     background:rgba(8,8,24,.55); padding:14px; }
@@ -667,6 +702,11 @@
 <div class="hud" id="toasts"></div>
 <div class="hud" id="hurtVignette"></div>
 <div class="hud" id="flash"></div>
+<div class="hud" id="cutscene" aria-hidden="true">
+  <div id="csShade"></div>
+  <div id="csTitleWrap"><div id="csKicker"></div><div id="csTitle"></div><div id="csSub"></div></div>
+  <button id="csSkip" type="button">跳過 ≫</button>
+</div>
 <div class="hud" id="deadOverlay">
   <h2>神格隕落</h2>
   <button class="bigBtn" id="respawnBtn" type="button" style="flex:none;padding:13px 38px">於主城重生</button>
@@ -858,6 +898,7 @@ show("載入引擎中…");
 <script src="assets/babylon.js"></script>
 <script>if(window.LoadUI) LoadUI.setStage("載入模型載入器中…");</script>
 <script src="assets/babylon-loaders.js"></script>
+<script src="assets/firebase-config.js"></script>
 <script async src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script async src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>if(window.LoadUI) LoadUI.setStage("建立星界聖殿中…");</script>
@@ -1260,7 +1301,7 @@ var shopBuying=false, shopLastBuy="";
 function accountStatusText(){
   if(typeof cloudUser!=="undefined"&&cloudUser)
     return "☁️ 已登入，鑽石與綁鑽隨雲端存檔同步";
-  if(typeof FIREBASE_CONFIG!=="undefined"&&FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId)
+  if(typeof authConfigured==="function"&&authConfigured())
     return "👤 未登入（單機存檔），登入後同步雲端";
   return "👤 帳號系統待啟用（單機存檔）";
 }
@@ -1769,15 +1810,18 @@ loadSave();
    啟用前需在 Firebase 主控台：①填入下方 apiKey/appId（專案設定→你的應用程式）
    ②Authentication 啟用 Google 登入 ③授權網域加入 tt123-s.github.io 與 Space 網域。
    設定未完成/離線/登入失敗都不擋遊戲，維持單機。 */
-var FIREBASE_CONFIG={
-  apiKey:"", /* TODO: 填入 godhood-awakening 的 Web API 金鑰 */
-  authDomain:"godhood-awakening.firebaseapp.com",
+/* 設定集中在 assets/firebase-config.js（與 admin.html 共用同一份）：
+   填入 apiKey/appId/adminEmail 即啟用 Google 登入；檔案載入失敗時用內建預設（單機模式）。 */
+var FIREBASE_CONFIG=Object.assign({
+  apiKey:"",authDomain:"godhood-awakening.firebaseapp.com",
   databaseURL:"https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId:"godhood-awakening",
-  appId:"" /* TODO: 填入 Web App ID */
-};
+  projectId:"godhood-awakening",appId:"",adminEmail:""
+},window.GODHOOD_FIREBASE_CONFIG||{});
+function authConfigured(){
+  return typeof FIREBASE_CONFIG!=="undefined"&&!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId);
+}
 var cloudUser=null, cloudReady=false, cloudTimer=null, cloudToken="", cloudDirty=false;
-var cloudStatus=(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId)?"未登入（單機存檔）":"帳號系統待啟用（單機存檔）";
+var cloudStatus=authConfigured()?"未登入（單機存檔）":"帳號系統待啟用（單機存檔）";
 function cloudSaveUrl(uid){
   return FIREBASE_CONFIG.databaseURL+"/users/"+encodeURIComponent(uid)+"/save.json";
 }
@@ -1826,6 +1870,14 @@ function saveSummary(p){
       (idx===0?"未轉":REALMS[idx].short+"・"+REALMS[idx].title))+
     "・金幣 "+fmt(p.gold||0)+"・總討伐 "+fmt(p.kills||0);
 }
+function saveProgressScore(p){
+  if(!p||typeof p!=="object") return 0;
+  var score=0;
+  if(p.hasChosenClass&&p.playerClass) score+=100;
+  score+=(p.kills|0)+(clamp(p.realmIndex|0,0,10)*1000)+(clamp(p.godTier|0,0,3)*10000);
+  if(Array.isArray(p.bossKills)) p.bossKills.forEach(function(n){ score+=(n|0)*10; });
+  return score;
+}
 function applyCloudSave(cloudData){
   applySaveObject(cloudData);
   try{ localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }catch(e){}
@@ -1839,6 +1891,7 @@ function onCloudUser(user){
   cloudUser=user; cloudReady=false; refreshAccountBtn();
   if(!user){ cloudStatus="未登入（單機存檔）"; refreshAccountBtn(); return; }
   cloudStatus="讀取雲端存檔中…"; refreshAccountBtn();
+  setTimeout(function(){ if(typeof heartbeatPresence==="function") heartbeatPresence(); },600);
   user.getIdToken().then(function(token){
     cloudToken=token;
     return fetch(cloudSaveUrl(user.uid),{headers:cloudHeaders(token)});
@@ -1854,29 +1907,29 @@ function onCloudUser(user){
     }
     var cloudAt=payload.updatedAt||cloudData.savedAt||0;
     var localAt=S.savedAt||0;
-    if(Math.abs(cloudAt-localAt)<1000){
-      cloudReady=true; cloudStatus="雲端存檔已同步"; refreshAccountBtn();
-      toast("☁️ 已登入，雲端存檔同步中","#6ee7b7"); return;
-    }
-    var newer=cloudAt>localAt?"雲端":"本地";
-    openModal("<h3>☁️ 選擇存檔</h3>"+
-      "<div class='sub'>偵測到雲端與本地各有一份存檔（較新的是<b style='color:#ffe9a8'>"+newer+
-      "</b>）。選一份繼續，另一份將被覆蓋。</div>"+
-      "<div class='listRow'><div class='grow'><b>☁️ 雲端存檔</b><br>"+saveSummary(cloudData)+"</div></div>"+
-      "<div class='listRow'><div class='grow'><b>📱 本地存檔</b><br>"+saveSummary(S)+"</div></div>"+
-      "<div class='rowBtns'><button class='ghostBtn' id='useLocalSave'>使用本地（上傳覆蓋雲端）</button>"+
-      "<button class='bigBtn' id='useCloudSave'>使用雲端存檔</button></div>");
-    el("useCloudSave").onclick=function(){
-      closeModal(); applyCloudSave(cloudData);
-      cloudStatus="已載入雲端存檔"; refreshAccountBtn();
-      toast("☁️ 已載入雲端存檔","#6ee7b7");
-    };
-    el("useLocalSave").onclick=function(){
-      closeModal(); cloudReady=true; cloudDirty=true;
+    /* 衝突取較新並提示；但空白新存檔（未選職/零討伐）不覆蓋有進度的另一份，
+       避免換新裝置登入時本地預設存檔時間較新、把雲端進度洗掉。 */
+    var cloudScore=saveProgressScore(cloudData), localScore=saveProgressScore(S);
+    var useCloud;
+    if(cloudScore>0&&localScore===0) useCloud=true;
+    else if(localScore>0&&cloudScore===0) useCloud=false;
+    else useCloud=cloudAt>=localAt;
+    if(useCloud){
+      if(Math.abs(cloudAt-localAt)>=1000||localScore===0){
+        applyCloudSave(cloudData);
+        cloudStatus="已載入雲端存檔（較新）"; refreshAccountBtn();
+        toast("☁️ 已登入，載入較新的雲端存檔（"+saveSummary(cloudData)+"）","#6ee7b7");
+      } else {
+        cloudReady=true; cloudStatus="雲端存檔已同步"; refreshAccountBtn();
+        toast("☁️ 已登入，雲端存檔同步中","#6ee7b7");
+      }
+    } else {
+      cloudReady=true; cloudDirty=true;
       S.savedAt=Date.now();
       try{ localStorage.setItem(SAVE_KEY,JSON.stringify(S)); }catch(e){}
-      flushCloudSave().then(function(){ toast("☁️ 本地存檔已上傳雲端","#6ee7b7"); });
-    };
+      flushCloudSave().then(function(){
+        toast("☁️ 已登入，本地存檔較新，已上傳覆蓋雲端","#6ee7b7"); });
+    }
   }).catch(function(err){
     cloudStatus="雲端存檔讀取失敗（單機繼續）："+(err&&err.message?err.message:err);
     refreshAccountBtn();
@@ -1885,7 +1938,7 @@ function onCloudUser(user){
 }
 function initAccount(){
   refreshAccountBtn();
-  if(!FIREBASE_CONFIG.apiKey||!FIREBASE_CONFIG.appId) return;
+  if(!authConfigured()) return;
   var tries=0;
   var timer=setInterval(function(){
     tries++;
@@ -1907,11 +1960,12 @@ function initAccount(){
   },500);
 }
 function openAccountModal(){
-  var configured=!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId);
+  var configured=authConfigured();
   var html="<h3>👤 帳號與雲端存檔</h3>";
   if(!configured){
-    html+="<div class='warnBox'>帳號系統待啟用（單機存檔）：完成 Firebase 設定（填入 apiKey / appId、"+
-      "啟用 Google 登入、加入授權網域）後即可用 Google 登入、跨裝置同步存檔與鑽石。"+
+    html+="<div class='warnBox'>帳號系統待啟用（單機存檔）：在 assets/firebase-config.js 填入 "+
+      "apiKey / appId，並在 Firebase 主控台啟用 Google 登入、加入授權網域後，"+
+      "即可用 Google 登入、跨裝置同步存檔，好友功能也會啟用。"+
       "目前先以單機存檔遊玩，進度保存在這台裝置。</div>";
   } else if(cloudUser){
     html+="<div class='sub'>已登入：<b style='color:#ffe9a8'>"+
@@ -5516,6 +5570,23 @@ var SFX={
   breakthroughSuccess:function(){ seq([392,523,659,784,1046,1319],0.13,"sine",0.12);
     noiseBurst(0.7,0.08,2600); },
   breakthroughFail:function(){ tone(330,0.7,"triangle",0.11,110); noiseBurst(0.55,0.12,500); },
+  /* 過場音效（程序化）：蓄力上揚／雷鳴／金屬碎裂／振翅／和弦合唱＋鐘聲 */
+  csCharge:function(){ tone(58,1.0,"sine",0.16,44); tone(200,0.85,"sine",0.09,800); },
+  csRumble:function(){ tone(46,1.6,"sine",0.2,34); noiseBurst(1.2,0.1,140); },
+  csThunder:function(heavy,tier){
+    noiseBurst(heavy?1.1:0.55,heavy?0.34:0.22,tier===1?190:tier===2?1500:420);
+    tone(heavy?72:96,heavy?1.0:0.55,"sine",0.26,32);
+    if(tier===2) noiseBurst(0.28,0.12,3600); /* 半神清脆雷鳴 */
+  },
+  csShatter:function(){ noiseBurst(0.4,0.2,4300);
+    [2093,2637,3136].forEach(function(f,i){
+      tone(f,0.5,"square",0.035,f*0.72,audioCtx?audioCtx.currentTime+i*0.07:0); }); },
+  csWing:function(){ noiseBurst(0.45,0.13,850); noiseBurst(0.4,0.1,620);
+    seq([659,784,988],0.12,"sine",0.07); },
+  csChoirBell:function(){
+    [262,330,392,523,659].forEach(function(f){ tone(f,1.9,"sine",0.075); });
+    tone(1568,2.2,"sine",0.09); tone(2093,1.7,"sine",0.05);
+    noiseBurst(0.9,0.05,2400); },
   warn:function(){ tone(330,0.22,"sawtooth",0.055,560); },
   spore:function(){ noiseBurst(0.3,0.09,900); tone(520,0.3,"sine",0.06,180); },
   slam:function(){ noiseBurst(0.45,0.24,200); tone(90,0.5,"sine",0.2,36); },
@@ -7444,6 +7515,374 @@ function openGodCardsModal(backFn){
   openModal(html);
   if(backFn) el("cardsBack").onclick=backFn;
 }
+/* ================= 突破過場（一～十轉小過場／三神階天罰雷劫） =================
+   設計（與 Gemini 討論定案）：一～十轉約 1.5 秒法陣聚攏＋白光＋稱謂大字卡；
+   三神階約 3.5 秒天罰雷劫：蓄力壓抑（畫面暗 0.7、雷雲、低頻震動）→
+   3 道雷劫（快、快、重擊，間隔 0.4 秒，LinesMesh 折線劈落＋全螢幕閃光）→
+   結果結算（偽神暗紫破碎神輪／半神銀翼／真神金色六翼，失敗各有專屬表現）。
+   動畫開始 0.5 秒後右上角「跳過」；成功失敗都有過場。
+   效能：小型粒子 ≤50、大型 ≤150、單一全螢幕 div 閃光/變暗、
+   GlowLayer 只在爆發關鍵 0.5 秒增強。 */
+var CS={active:false,timers:[],meshes:[],psList:[],anims:[],tickTimer:null,
+  onSettle:null,settled:true,kind:"",tier:0,success:false,startedAt:0,
+  glowPrev:null};
+var CS_TIER_FX={
+  1:{bolt:"#a855f7",core:"#e9d5ff",shade:"rgba(16,2,34,0.72)",title:"#c084fc"},
+  2:{bolt:"#cbd5e1",core:"#ffffff",shade:"rgba(8,12,28,0.7)",title:"#e2e8f0"},
+  3:{bolt:"#f59e0b",core:"#fff7dd",shade:"rgba(20,12,2,0.7)",title:"#ffd166"}};
+function csLater(ms,fn){ CS.timers.push(setTimeout(fn,ms)); }
+function csShade(bg,opacity,ms){
+  var sh=el("csShade");
+  sh.className=bg==="crack"?"crack":"";
+  if(bg&&bg!=="crack") sh.style.background=bg; else sh.style.background="";
+  sh.style.transition="opacity "+(ms||300)+"ms ease";
+  sh.style.opacity=opacity;
+}
+function csFlash(color,peak){
+  var sh=el("csShade");
+  sh.className=""; sh.style.background=color;
+  sh.style.transition="none"; sh.style.opacity=reducedMotion?peak*0.4:peak;
+  requestAnimationFrame(function(){
+    sh.style.transition="opacity 420ms ease"; sh.style.opacity=0; });
+}
+function csTitle(kicker,title,sub,color){
+  el("csKicker").textContent=kicker||"";
+  var t=el("csTitle"); t.textContent=title||""; t.style.color=color||"#ffe9a8";
+  el("csSub").textContent=sub||"";
+  el("csTitleWrap").classList.add("show");
+}
+function csHideTitle(){ el("csTitleWrap").classList.remove("show"); }
+function csVibrate(pattern){
+  if(reducedMotion) return;
+  try{ if(navigator.vibrate) navigator.vibrate(pattern); }catch(e){}
+}
+function csGlowBoost(){
+  if(typeof glow==="undefined"||!glow) return;
+  if(qualityParticleFactor<0.65) return; /* 低畫質不開輝光，守 FPS */
+  if(!CS.glowPrev) CS.glowPrev={enabled:glow.isEnabled,intensity:glow.intensity};
+  try{ glow.isEnabled=true; glow.intensity=1.7; }catch(e){}
+  csLater(500,function(){
+    if(CS.glowPrev){ try{ glow.isEnabled=CS.glowPrev.enabled;
+      glow.intensity=CS.glowPrev.intensity; }catch(e){} CS.glowPrev=null; }
+  });
+}
+function csTrack(mesh){ CS.meshes.push(mesh); return mesh; }
+function csMat(hex,alpha){
+  var m=flatMat(hex,1.25); m.alpha=alpha==null?0.9:alpha;
+  m.backFaceCulling=false; m.depthWrite=false; return m;
+}
+/* 腳下法陣：旋轉放大（父節點轉 Y，法陣盤平放） */
+function csMagicCircle(x,gy,z,radius,colorCss){
+  var holder=node(null,x,gy+0.14,z);
+  var disc=magicCircleMesh(radius,colorCss);
+  disc.position.set(0,0,0); disc.parent=holder;
+  holder.scaling.setAll(0.35);
+  csTrack(holder);
+  var t0=performance.now();
+  CS.anims.push(function(){
+    var k=Math.min(1,(performance.now()-t0)/750);
+    holder.scaling.setAll(0.35+0.95*k);
+    holder.rotation.y+=0.045;
+  });
+  return holder;
+}
+/* 粒子聚攏：碎片/光點從四周螺旋收向角色（小型 ≤50、大型 ≤150 內） */
+function csGather(x,gy,z,count,hex,size){
+  var mat=csMat(hex,0.95), shards=[];
+  for(var i=0;i<count;i++){
+    var m=sph(size*(0.6+Math.random()*0.8),8);
+    m.material=mat; m.isPickable=false;
+    var a=Math.random()*Math.PI*2, r=3.4+Math.random()*2.6;
+    m.position.set(x+Math.cos(a)*r,gy+0.4+Math.random()*3.2,z+Math.sin(a)*r);
+    scene.addMesh(m); csTrack(m);
+    shards.push({m:m,a:a,r:r,y:m.position.y,sp:1.6+Math.random()*1.6});
+  }
+  var t0=performance.now();
+  CS.anims.push(function(dt){
+    var k=Math.min(1,(performance.now()-t0)/900);
+    shards.forEach(function(sh){
+      sh.a+=dt*sh.sp;
+      var r=sh.r*(1-k*0.88);
+      sh.m.position.set(x+Math.cos(sh.a)*r,
+        sh.y+(gy+2.1-sh.y)*k*0.75,z+Math.sin(sh.a)*r);
+      sh.m.scaling.setAll(1-k*0.45);
+    });
+  });
+  return shards;
+}
+/* 頭頂雷雲：暗色雲團＋下落電光粒子 */
+function csStormCloud(x,gy,z,hex){
+  var holder=node(null,x,gy+13.5,z);
+  var mat=csMat("#1e1b3a",0.82);
+  for(var i=0;i<7;i++){
+    var m=sph(3.2+Math.random()*2.6,10);
+    m.material=mat; m.isPickable=false;
+    m.position.set((Math.random()-0.5)*7,Math.random()*1.2,(Math.random()-0.5)*7);
+    m.scaling.y=0.42; m.parent=holder;
+  }
+  csTrack(holder);
+  CS.anims.push(function(dt,t){ holder.rotation.y+=dt*0.35;
+    holder.position.y=gy+13.5+Math.sin(t*1.7)*0.25; });
+  var ps=particleSys("csStorm",60);
+  ps.emitter=new B.Vector3(x,gy+12.6,z);
+  ps.minEmitBox=new B.Vector3(-3.4,0,-3.4); ps.maxEmitBox=new B.Vector3(3.4,0.4,3.4);
+  var c=B.Color3.FromHexString(hex);
+  ps.color1=new B.Color4(c.r,c.g,c.b,0.95); ps.color2=new B.Color4(1,1,1,0.9);
+  ps.colorDead=new B.Color4(c.r,c.g,c.b,0);
+  ps.minSize=0.1; ps.maxSize=0.3; ps.minLifeTime=0.5; ps.maxLifeTime=1.0;
+  ps.emitRate=42; ps.direction1=new B.Vector3(-0.4,-2.6,-0.4);
+  ps.direction2=new B.Vector3(0.4,-1.4,0.4); ps.gravity=new B.Vector3(0,-3,0);
+  ps.minEmitPower=0.7; ps.maxEmitPower=1.3;
+  ps.start(); CS.psList.push(ps);
+  return holder;
+}
+/* 雷劫折線：Babylon LinesMesh 從天劈到角色（主雷＋芯光＋分叉） */
+function csBolt(x,gy,z,fx,heavy){
+  function boltLine(topX,topZ,botY,color,width){
+    var pts=[],seg=9;
+    for(var i=0;i<=seg;i++){
+      var k=i/seg;
+      var jitter=(i===0||i===seg)?0:(heavy?1.15:0.8)*(1-k*0.55);
+      pts.push(new B.Vector3(
+        topX+(x-topX)*k+(Math.random()-0.5)*2*jitter,
+        gy+15+(botY-(gy+15))*k,
+        topZ+(z-topZ)*k+(Math.random()-0.5)*2*jitter));
+    }
+    var line=B.MeshBuilder.CreateLines("csBolt",{points:pts},scene);
+    line.color=B.Color3.FromHexString(color);
+    line.isPickable=false; csTrack(line);
+    return line;
+  }
+  var topX=x+(Math.random()-0.5)*5, topZ=z+(Math.random()-0.5)*5;
+  var lines=[boltLine(topX,topZ,gy+2.0,fx.bolt),
+             boltLine(topX,topZ,gy+2.0,fx.core),
+             boltLine(topX+(Math.random()-0.5)*3,topZ+(Math.random()-0.5)*3,
+               gy+5.5,fx.bolt)];
+  if(heavy) lines.push(boltLine(topX,topZ,gy+2.0,"#c084fc")); /* 真神金紫交織 */
+  csLater(heavy?300:190,function(){
+    lines.forEach(function(l){
+      var i=CS.meshes.indexOf(l); if(i>=0) CS.meshes.splice(i,1);
+      try{ l.dispose(); }catch(e){}
+    });
+  });
+  spawnRing(x,z,heavy?11:7,fx.bolt,0.55);
+  fireBurst(burstA,x,gy+2.2,z,heavy?90:45,fx.bolt,fx.core);
+}
+/* 臨時神階外觀預覽（成功展開／失敗剝落），結算後由 refreshGodVisuals 接手正式外觀 */
+function csTierPreview(tier,success){
+  var fx=CS_TIER_FX[tier];
+  var holder=node(null,0,0,0);
+  if(hero&&hero.root) holder.parent=hero.root;
+  holder.scaling.setAll(hero&&hero.isGLB?0.88:1);
+  csTrack(holder);
+  var wings=[];
+  function wing(side,scale,y,baseRot,mat){
+    var w=node(holder,0.22*side,y,-0.42);
+    w.rotation.z=side*(baseRot+1.15); /* 先收攏，再展開 */
+    w.scaling.setAll(scale*0.55);
+    for(var i=0;i<4;i++){
+      var len=1.58-i*0.24;
+      var f=cyl(0.01,0.64-i*0.08,len,8);
+      f.material=mat; f.isPickable=false;
+      f.position.set(side*(0.64+i*0.31),0.32-i*0.25,-0.03*i);
+      f.rotation.z=side*(-1.18+i*0.30); f.scaling.set(1,1,0.16);
+      f.parent=w;
+    }
+    wings.push({w:w,side:side,base:baseRot,scale:scale});
+    return w;
+  }
+  if(tier===1){
+    /* 偽神：背後殘缺暗紫神輪緩慢轉動＋碎片聚合 */
+    var ringG=node(holder,0,2.1,-0.66);
+    var mat=csMat("#7c3aed",0.92);
+    [[0.60,0],[0.19,2.42],[0.12,4.28]].forEach(function(seg){
+      var arc=B.MeshBuilder.CreateTorus("csGodRing",
+        {diameter:2.9,thickness:0.11,tessellation:72,arc:seg[0]},scene);
+      arc.rotation.set(Math.PI/2,0,seg[1]);
+      arc.material=mat; arc.isPickable=false; arc.parent=ringG;
+    });
+    for(var fi=0;fi<7;fi++){
+      var fa=fi/7*Math.PI*2+0.4;
+      var frag=B.MeshBuilder.CreatePolyhedron("csGodFrag",
+        {type:1,size:0.13+(fi%3)*0.045},scene);
+      frag.scaling.y=1.7; frag.material=mat; frag.isPickable=false;
+      frag.position.set(Math.cos(fa)*1.62,Math.sin(fa)*1.62,fi%2?0.14:-0.1);
+      frag.parent=ringG;
+    }
+    ringG.scaling.setAll(0.4);
+    var t0=performance.now();
+    CS.anims.push(function(dt){
+      var k=Math.min(1,(performance.now()-t0)/800);
+      ringG.scaling.setAll(0.4+0.6*k);
+      ringG.rotation.z+=dt*(success?0.5:1.6);
+      if(!success&&k>=1) ringG.scaling.setAll(Math.max(0.05,1-(performance.now()-t0-800)/900));
+    });
+  } else {
+    var mat2=csMat(tier===3?"#ffd166":"#e2e8f0",tier===3?0.95:0.62);
+    if(tier===2){
+      wing(-1,1.05,2.15,0.14,mat2); wing(1,1.05,2.15,0.14,mat2);
+    } else {
+      [[1.22,2.42,0.42],[1.0,2.02,0.06],[0.78,1.62,-0.32]].forEach(function(cfg){
+        wing(-1,cfg[0],cfg[1],cfg[2],mat2); wing(1,cfg[0],cfg[1],cfg[2],mat2);
+      });
+      var halo=torus(1.08,0.065,48); halo.rotation.x=Math.PI/2.25;
+      halo.material=csMat("#ffd166",0.95); halo.isPickable=false;
+      halo.position.set(0,3.18,-0.08); halo.parent=holder;
+    }
+    var t1=performance.now();
+    CS.anims.push(function(){
+      var k=Math.min(1,(performance.now()-t1)/850);
+      var ease=1-Math.pow(1-k,3);
+      wings.forEach(function(wg,i){
+        var unfold=success?ease:Math.max(0,ease-(performance.now()-t1-850)/700);
+        wg.w.rotation.z=wg.side*(wg.base+1.15*(1-unfold));
+        wg.w.scaling.setAll(wg.scale*(0.55+0.45*unfold));
+        if(!success&&performance.now()-t1>850)
+          wg.w.position.y-=0.012; /* 失敗：銀翼虛影黯淡剝落下沉 */
+      });
+      if(!success&&performance.now()-t1>850)
+        mat2.alpha=Math.max(0.05,mat2.alpha-0.02);
+    });
+  }
+  return holder;
+}
+function csCleanup(){
+  CS.timers.forEach(clearTimeout); CS.timers=[];
+  if(CS.tickTimer){ clearInterval(CS.tickTimer); CS.tickTimer=null; }
+  CS.meshes.forEach(function(m){ try{ m.dispose(); }catch(e){} });
+  CS.meshes=[]; CS.anims=[];
+  CS.psList.forEach(function(ps){ try{ ps.stop(); ps.dispose(); }catch(e){} });
+  CS.psList=[];
+  if(CS.glowPrev&&typeof glow!=="undefined"&&glow){
+    try{ glow.isEnabled=CS.glowPrev.enabled;
+      glow.intensity=CS.glowPrev.intensity; }catch(e){}
+    CS.glowPrev=null;
+  }
+  csHideTitle();
+  var sh=el("csShade"); sh.className=""; sh.style.opacity=0;
+  el("csSkip").style.display="none";
+  el("cutscene").style.display="none";
+  document.body.classList.remove("csActive");
+}
+function csFinish(){
+  if(!CS.active||CS.settled) return;
+  CS.settled=true; CS.active=false;
+  var settle=CS.onSettle; CS.onSettle=null;
+  csCleanup();
+  G.modalOpen=false;
+  if(settle) settle();
+}
+el("csSkip").addEventListener("click",function(){ ensureAudio(); csFinish(); });
+function playBreakthroughCutscene(opts,onSettle){
+  if(CS.active){ if(onSettle) onSettle(); return; }
+  ensureAudio();
+  closeModal();
+  CS.active=true; CS.settled=false; CS.onSettle=onSettle;
+  CS.kind=opts.kind; CS.tier=opts.tier||0; CS.success=!!opts.success;
+  CS.startedAt=performance.now();
+  var x=playerX(), z=playerZ(), gy=groundHeightAt(x,z);
+  var isGod=opts.kind==="tier";
+  var fx=isGod?CS_TIER_FX[opts.tier]:{bolt:"#ffd97a",core:"#ffffff",title:"#ffe9a8"};
+  document.body.classList.add("csActive");
+  el("cutscene").style.display="block";
+  G.modalOpen=true; keys={}; joyVec.x=0; joyVec.y=0;
+  csHideTitle();
+  csLater(500,function(){ if(CS.active) el("csSkip").style.display="block"; });
+  var lastTick=performance.now();
+  CS.tickTimer=setInterval(function(){
+    var now=performance.now(), dt=Math.min(0.05,(now-lastTick)/1000);
+    lastTick=now;
+    CS.anims.forEach(function(fn){ try{ fn(dt,now/1000); }catch(e){} });
+  },16);
+  if(!isGod){
+    /* 一～十轉小型突破約 1.5 秒 */
+    csShade("rgba(8,8,28,0.45)",1,350);
+    csMagicCircle(x,gy,z,2.6,"rgba(255,217,122,.95)");
+    csGather(x,gy,z,42,"#ffd97a",0.11);
+    spawnPillar(x,z,"#ffd97a",1.5,1.1);
+    SFX.csCharge();
+    csLater(680,function(){
+      csFlash(opts.success?"#fff6dc":"#fda4af",opts.success?0.85:0.45);
+      csGlowBoost();
+      fireBurst(burstA,x,gy+2.4,z,50,"#ffd97a","#ffffff");
+      spawnRing(x,z,9,opts.success?"#ffd97a":"#fda4af",0.7);
+      if(opts.success) SFX.breakthroughSuccess(); else SFX.breakthroughFail();
+      csTitle(opts.success?"突 破 成 功":"突 破 失 敗",opts.label,
+        opts.success?"全屬性倍率提升・新技能解鎖":"神格凝聚失敗・幸運值累積",
+        opts.success?"#ffe9a8":"#fda4af");
+    });
+    csLater(reducedMotion?950:1550,csFinish);
+    return;
+  }
+  /* 三神階大型過場約 3.5 秒天罰雷劫 */
+  csShade(fx.shade,1,600);
+  csStormCloud(x,gy,z,fx.bolt);
+  csMagicCircle(x,gy,z,3.1,opts.tier===1?"rgba(192,132,252,.95)":
+    opts.tier===2?"rgba(226,232,240,.95)":"rgba(255,209,102,.95)");
+  csGather(x,gy,z,opts.tier===1?70:55,fx.bolt,0.13);
+  SFX.csRumble(); csVibrate([70,50,70]);
+  csTitle("天 罰 雷 劫",opts.label,"成功率 "+opts.rate+"%・渡劫中…",fx.title);
+  [900,1300,1700].forEach(function(at,i){
+    csLater(at,function(){
+      var heavy=i===2;
+      csBolt(x,gy,z,fx,heavy);
+      csFlash(fx.core,heavy?0.92:0.55);
+      if(heavy) csGlowBoost();
+      G.shake=Math.max(G.shake,reducedMotion?0:(heavy?0.62:0.3));
+      SFX.csThunder(heavy,opts.tier);
+      csVibrate(heavy?220:60);
+      if(i===0) csHideTitle();
+    });
+  });
+  csLater(2050,function(){
+    /* 階段三：結果結算表現 */
+    csTierPreview(opts.tier,opts.success);
+    if(opts.success){
+      csShade(opts.tier===1?"rgba(46,16,101,0.35)":
+        opts.tier===2?"rgba(226,232,240,0.22)":"rgba(255,209,102,0.30)",1,500);
+      spawnPillar(x,z,fx.bolt,2.6,1.5);
+      fireBurst(burstA,x,gy+2.6,z,140,fx.bolt,fx.core);
+      spawnRing(x,z,13,fx.bolt,0.9);
+      if(opts.tier===1){ SFX.csShatter(); SFX.breakthroughSuccess(); }
+      else if(opts.tier===2){ SFX.csWing(); SFX.breakthroughSuccess(); }
+      else SFX.csChoirBell();
+      csVibrate([40,40,120]);
+    } else {
+      if(opts.tier===1){
+        /* 偽神失敗：護盾炸碎＋紫色裂紋覆蓋 */
+        var shield=sph(3.4,18);
+        shield.material=csMat("#a855f7",0.34); shield.isPickable=false;
+        shield.position.set(x,gy+2.1,z); csTrack(shield);
+        csLater(260,function(){
+          try{ shield.dispose(); }catch(e){}
+          fireBurst(burstA,x,gy+2.2,z,110,"#a855f7","#e9d5ff");
+          SFX.csShatter();
+        });
+        csShade("crack",0.9,250);
+      } else if(opts.tier===2){
+        csFlash("#e11d48",0.5); /* 半神失敗：畫面閃紅 */
+        csLater(450,function(){ csShade("rgba(40,6,16,0.55)",1,400); });
+        SFX.csWing(); SFX.breakthroughFail();
+      } else {
+        /* 真神失敗：金光反噬＋全螢幕震動 */
+        csFlash("#f59e0b",0.85);
+        G.shake=Math.max(G.shake,reducedMotion?0:0.9);
+        csVibrate([160,60,160]);
+        fireBurst(burstA,x,gy+2.4,z,130,"#f59e0b","#c084fc");
+        csLater(450,function(){ csShade("rgba(34,20,2,0.6)",1,400); });
+        SFX.csThunder(true,3); SFX.breakthroughFail();
+      }
+      if(opts.tier===1) SFX.breakthroughFail();
+    }
+  });
+  csLater(2550,function(){
+    csTitle(opts.success?"渡 劫 成 功":"渡 劫 失 敗",opts.label,
+      opts.success?"神格覺醒・倍率提升・終極技解鎖":"神格未成・幸運值累積・不降階",
+      opts.success?fx.title:"#fda4af");
+  });
+  csLater(reducedMotion?2400:3550,csFinish);
+}
+
 /* --- 突破祭壇：第一段一～十轉星界進程，第二段十轉後三神階（偽神→半神→真神） --- */
 function matRowsHtml(mats){
   return mats.map(function(m){
@@ -7553,6 +7992,7 @@ function wireBreakthrough(target,kind,prefix,btnId){
   el(prefix+"AdvLuckCard").onchange=updateRate;
   el(prefix+"GodCard").onchange=updateRate;
   el(btnId).onclick=function(){
+    if(CS.active) return;
     if(kind==="realm"&&S.realmIndex>=10) return;
     if(kind==="tier"&&(S.realmIndex<10||S.godTier>=3)) return;
     if(!target.mats.every(function(m){ return matHave(m)>=m.n; })) return;
@@ -7574,21 +8014,17 @@ function attemptBreakthrough(target,kind,useL,useG,useA){
   if(useG) S.godCards--;
   if(useL||useG||useA) recordDaily("redeemOrCard",1);
   var success=useG||Math.random()*100<rate;
-  openModal("<h3>👼 神格突破儀式</h3>"+
-    "<div class='godRitual' id='godRitual'><span class='crystal'>"+icon+"</span>"+
-    "<div class='ritualText'>神格凝聚中…【"+label+"】成功率 "+rate+"%</div></div>");
-  spawnPillar(playerX(),playerZ(),color,1.8,1.4);
-  fireBurst(burstA,playerX(),2.5,playerZ(),160,color,"#ffffff");
-  SFX.skill();
-  setTimeout(function(){
+  /* 過場（成功失敗都有）：一～十轉小過場／三神階天罰雷劫，可跳過；
+     過場結束（或跳過）才結算境界與獎勵面板。材料與保護卡在嘗試當下已消耗。 */
+  var tierIdx=kind==="tier"?S.godTier+1:0;
+  playBreakthroughCutscene(
+    {kind:kind,tier:tierIdx,success:success,label:label,color:color,
+     icon:icon,rate:rate},
+    function(){
     if(success){
       if(kind==="tier") S.godTier++; else S.realmIndex++;
       S.godLuck=0;
       save(); G.maxHp=calcMaxHp(); G.hp=G.maxHp; refreshHUD(); refreshGodVisuals();
-      flashScreen(); SFX.breakthroughSuccess();
-      spawnPillar(playerX(),playerZ(),color,2.4,1.6);
-      fireBurst(burstA,playerX(),2.5,playerZ(),260,color,"#ffffff");
-      spawnRing(playerX(),playerZ(),12,color,0.8);
       toast("🌟 突破成功！【"+godLabel()+"】倍率 x"+godMult(),"#ffd166");
       if(typeof onRealmUnlockSkill==="function") onRealmUnlockSkill(kind);
       openModal("<h3>🌟 突破成功！</h3>"+
@@ -7602,8 +8038,6 @@ function attemptBreakthrough(target,kind,useL,useG,useA){
     } else {
       S.godLuck=Math.min(100,(S.godLuck||0)+10);
       save(); refreshHUD();
-      SFX.breakthroughFail();
-      fireBurst(burstA,playerX(),2.5,playerZ(),120,"#fda4af","#64748b");
       toast("💔 突破失敗…幸運值 +10%（目前 +"+S.godLuck+"%）","#fda4af");
       openModal("<h3>💔 突破失敗</h3>"+
         "<div class='godRitual fail'><span class='crystal'>"+icon+"</span>"+
@@ -7617,7 +8051,7 @@ function attemptBreakthrough(target,kind,useL,useG,useA){
       if(sb) sb.onclick=function(){ openGodCardsModal(openAltarModal); };
     }
     el("godDone").onclick=openAltarModal;
-  },1250);
+    });
 }
 /* --- 傳送門選關 --- */
 function openPortalModal(){
@@ -8482,15 +8916,10 @@ function submitFeedback(){
     status:"new",
     gameVersion:"Babylon 試作版",
     zone:fbZoneLabel(),
-    playerClass:(cls()?cls().name:"未選職")
+    playerClass:(cls()?cls().name:"未選職"),
+    uid:(cloudUser&&cloudUser.uid)?cloudUser.uid:""
   };
-  fetch(FB_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
-    .then(function(r){
-      if(!r.ok) return r.text().then(function(t){
-        throw new Error("伺服器回應 HTTP "+r.status+(t?"："+t.slice(0,120):""));
-      });
-      return r.json();
-    })
+  giftFetch(FB_URL,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(payload)})
     .then(function(){
       fbSending=false;
       if(!el("fbSubmit")) return;
@@ -8535,15 +8964,27 @@ function giftRedeemKey(){
 }
 function giftFetch(url,opts){
   opts=opts||{};
-  if(window.AbortController){
-    var ctrl=new AbortController();
-    opts.signal=ctrl.signal;
-    setTimeout(function(){ try{ ctrl.abort(); }catch(e){} },12000);
+  var run=function(){
+    if(window.AbortController){
+      var ctrl=new AbortController();
+      opts.signal=ctrl.signal;
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} },12000);
+    }
+    return fetch(url,opts).then(function(r){
+      if(!r.ok) throw new Error("HTTP "+r.status);
+      return r.json().catch(function(){ return null; });
+    });
+  };
+  /* 已登入：帶 ID token，RTDB 規則以 auth.uid 驗證身分（聊天/好友/組隊/禮包兌換） */
+  if(cloudUser&&cloudUser.getIdToken){
+    return cloudUser.getIdToken().then(function(token){
+      cloudToken=token;
+      opts.headers=Object.assign({},opts.headers||{},
+        {"Authorization":"Bearer "+token});
+      return run();
+    }).catch(function(){ return run(); });
   }
-  return fetch(url,opts).then(function(r){
-    if(!r.ok) throw new Error("HTTP "+r.status);
-    return r.json().catch(function(){ return null; });
-  });
+  return run();
 }
 /* 獎勵欄位對照存檔 S：gold/diamonds/divinity/classChangeCards/luckCards/godCards/
    shards[5]→godShards、items{scrollLow,scrollMid,scrollHigh,blessGem,protectScroll} */
@@ -8623,6 +9064,9 @@ function redeemGiftCode(rawCode){
     return {ok:false,reason:reason};
   }
   if(giftRedeeming) return Promise.resolve({ok:false,reason:"busy"});
+  /* 帳號啟用後禮包兌換綁帳號（RTDB 規則驗證身分、防重複領），未登入先引導登入 */
+  if(authConfigured()&&!cloudUser)
+    return Promise.resolve(fail("login","👤 請先點右上角「登入」用 Google 帳號登入，再兌換禮包碼（獎勵綁帳號、每人限領一次）。"));
   if(!code) return Promise.resolve(fail("empty","⚠️ 請先輸入禮包碼。"));
   if(!/^[A-Z0-9_-]{3,32}$/.test(code))
     return Promise.resolve(fail("format","⚠️ 禮包碼格式不正確（英文字母、數字、-、_，3~32 字）。"));
@@ -8689,11 +9133,67 @@ el("giftBtn").addEventListener("click",function(){ ensureAudio(); openGiftModal(
 
 /* ================= 公告系統（Firebase RTDB announcements/） =================
    後台 admin.html 新增/編輯/上下架後，遊戲啟動與每 5 分鐘拉取，
-   不用重啟或重新部署。未讀紅點＋跑馬燈＋首次未讀彈窗。
-   安全現況：RTDB 測試模式開放規則，公告/聊天任何人可寫，
-   啟用帳號系統時需以規則鎖定（見 firebase-setup-guide.md）。 */
+   不用重啟或重新部署。未讀紅點＋跑馬燈（後台可勾選、每則只飄一次）＋首次未讀彈窗。
+   安全：啟用帳號系統後以 RTDB 規則鎖定（公告僅管理員可寫，見 firebase-rules.json）。 */
 var ANN_DB_URL=FIREBASE_CONFIG.databaseURL+"/announcements";
 var annState={list:[],loaded:false,popupShown:false};
+/* 跑馬燈：後台勾選「跑馬燈」的公告才飄，且每則公告每位玩家只飄一次
+   （localStorage 記錄已飄 id；舊公告無 marquee 欄位視為勾選，同樣只飄一次）。
+   多則未飄依序排隊各飄一次；沒勾的只進公告列表＋未讀紅點。 */
+var MQ_SEEN_KEY="godhoodMarqueeSeenV1";
+var mqQueue=[], mqCurrent=null, mqTimer=null;
+function mqSeenIds(){
+  try{
+    var v=JSON.parse(localStorage.getItem(MQ_SEEN_KEY)||"[]");
+    return Array.isArray(v)?v.filter(function(x){ return typeof x==="string"; }):[];
+  }catch(e){ return []; }
+}
+function mqMarkSeen(id){
+  try{
+    var ids=mqSeenIds();
+    if(ids.indexOf(id)<0) ids.push(id);
+    if(ids.length>200) ids=ids.slice(ids.length-200);
+    localStorage.setItem(MQ_SEEN_KEY,JSON.stringify(ids));
+  }catch(e){}
+}
+function mqEnqueue(list){
+  var seen=mqSeenIds();
+  list.forEach(function(a){
+    if(a.marquee===false) return;
+    if(seen.indexOf(a.id)>=0) return;
+    if(mqCurrent&&mqCurrent.id===a.id) return;
+    if(mqQueue.some(function(q){ return q.id===a.id; })) return;
+    mqQueue.push(a);
+  });
+  mqTryPlay();
+}
+function mqTryPlay(){
+  if(mqCurrent||!mqQueue.length) return;
+  /* 等遊戲進場、非登場動畫、沒開面板時才飄，避免被蓋住白飄一次 */
+  if(!bootDone||G.modalOpen||(typeof INTRO!=="undefined"&&INTRO.active)) return;
+  var a=mqQueue.shift();
+  mqCurrent=a;
+  mqMarkSeen(a.id); /* 開始飄就記錄，保證只飄一次 */
+  var mq=el("marquee"), inner=el("mqText");
+  var text="📢 "+a.title+(a.body?"："+a.body.replace(/\s+/g," ").slice(0,80):"");
+  inner.textContent=text;
+  mq.style.display="block";
+  mq.classList.remove("playing");
+  void mq.offsetWidth; /* 重啟 CSS 動畫 */
+  var dur=reducedMotion?6:Math.max(8,Math.min(18,6+text.length*0.22));
+  inner.style.animationDuration=dur+"s";
+  mq.classList.add("playing");
+  clearTimeout(mqTimer);
+  mqTimer=setTimeout(mqFinish,dur*1000+150);
+}
+function mqFinish(){
+  clearTimeout(mqTimer); mqTimer=null;
+  mqCurrent=null;
+  var mq=el("marquee");
+  mq.classList.remove("playing");
+  mq.style.display="none";
+  mqTryPlay();
+}
 function annUnreadCount(){
   if(!annState.loaded) return 0;
   return annState.list.filter(function(a){
@@ -8709,7 +9209,8 @@ function fetchAnnouncements(showPopup){
         if(!a||typeof a!=="object"||a.active===false) return;
         list.push({id:id,title:String(a.title||"公告").slice(0,80),
           body:String(a.body||"").slice(0,2000),
-          pinned:!!a.pinned,createdAt:Number(a.createdAt)||0,
+          pinned:!!a.pinned,marquee:a.marquee!==false,
+          createdAt:Number(a.createdAt)||0,
           updatedAt:Number(a.updatedAt)||Number(a.createdAt)||0});
       });
     }
@@ -8718,12 +9219,7 @@ function fetchAnnouncements(showPopup){
       return y.createdAt-x.createdAt;
     });
     annState.list=list; annState.loaded=true;
-    var mq=el("marquee");
-    if(list.length){
-      el("mqText").textContent="📢 "+list[0].title+
-        (list[0].body?"："+list[0].body.replace(/\s+/g," ").slice(0,60):"");
-      mq.style.display="block";
-    } else mq.style.display="none";
+    mqEnqueue(list);
     refreshHUD();
     if(showPopup&&!annState.popupShown&&annUnreadCount()>0&&
        bootDone&&!G.modalOpen&&!INTRO.active){
@@ -8756,8 +9252,9 @@ el("annBtn").addEventListener("click",function(){
   fetchAnnouncements(false).then(function(){ openAnnouncementModal(); });
 });
 el("marquee").addEventListener("click",function(){
-  ensureAudio(); openAnnouncementModal();
+  ensureAudio(); mqFinish(); openAnnouncementModal();
 });
+el("mqText").addEventListener("animationend",function(){ mqFinish(); });
 
 /* ================= 聊天室 / 好友 / 組隊（Firebase RTDB） =================
    世界聊天：chat/world（登入顯示暱稱、訪客用自訂/訪客名，長度120字、
@@ -8777,7 +9274,8 @@ function filterProfanity(text){
   return out;
 }
 function myChatId(){
-  /* 本機隨機 id（不暴露帳號 uid）：只用來辨認自己的訊息/隊伍成員 */
+  /* 已登入用帳號 uid（RTDB 規則驗證身分）；未登入（帳號未啟用時）用本機隨機 id */
+  if(cloudUser&&cloudUser.uid) return cloudUser.uid;
   if(!S.chatId){
     S.chatId="c_"+Math.random().toString(36).slice(2,10)+
       Math.random().toString(36).slice(2,6);
@@ -8834,6 +9332,10 @@ function renderChatList(){
   box.scrollTop=box.scrollHeight;
 }
 function sendChatMessage(rawText){
+  if(authConfigured()&&!cloudUser){
+    toast("💬 登入 Google 帳號後才能發送聊天訊息","#fda4af");
+    return Promise.resolve({ok:false,reason:"login"});
+  }
   var text=filterProfanity(String(rawText||"").trim()).slice(0,120);
   if(!text) return Promise.resolve({ok:false,reason:"empty"});
   var now=Date.now();
@@ -8968,6 +9470,10 @@ function loadFriendsInto(box){
 }
 /* 組隊房間（大型關卡預留） */
 function createTeamRoom(){
+  if(authConfigured()&&!cloudUser){
+    toast("👥 登入 Google 帳號後才能建立隊伍","#fda4af");
+    return Promise.resolve({ok:false,reason:"login"});
+  }
   var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",code="";
   for(var i=0;i<6;i++) code+=chars[Math.floor(Math.random()*chars.length)];
   var base=FIREBASE_CONFIG.databaseURL, me=myChatId();
@@ -8983,6 +9489,10 @@ function createTeamRoom(){
   }).catch(function(){ return {ok:false}; });
 }
 function joinTeamRoom(code){
+  if(authConfigured()&&!cloudUser){
+    toast("👥 登入 Google 帳號後才能加入隊伍","#fda4af");
+    return Promise.resolve({ok:false,reason:"login"});
+  }
   code=String(code||"").trim().toUpperCase();
   if(!/^[A-Z0-9]{4,12}$/.test(code)){
     toast("房間碼格式不正確","#fda4af");
@@ -9043,7 +9553,7 @@ function loadTeamInto(box){
 function openChatModal(tab){
   chatState.tab=tab||chatState.tab||"world";
   chatUnread=false; refreshHUD();
-  var configured=!!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId);
+  var configured=authConfigured();
   var head="<h3>💬 聊天室／好友／組隊</h3>"+
     "<div class='rowBtns'>"+
     "<button class='ghostBtn"+(chatState.tab==="world"?" on":"")+"' data-ctab='world'>🌍 世界聊天</button>"+
@@ -9052,11 +9562,12 @@ function openChatModal(tab){
   var body="";
   if(chatState.tab==="world"){
     body="<div class='sub'>你是 <b>"+esc(myChatName())+"</b>"+
-      (cloudUser?"（帳號暱稱）":"（訪客名，登入後顯示帳號暱稱）")+
+      (cloudUser?"（帳號暱稱）":(configured?"（尚未登入，可看聊天，登入後才能發言）":"（訪客名，登入後顯示帳號暱稱）"))+
       "。訊息上限 120 字、2 秒一則。</div>"+
-      (cloudUser?"":"<div class='chatRow'><input type='text' id='chatNameInput' maxlength='16' "+
+      (cloudUser||configured?"":"<div class='chatRow'><input type='text' id='chatNameInput' maxlength='16' "+
         "placeholder='自訂訪客暱稱' value='"+esc(S.chatName||"")+"' aria-label='訪客暱稱'>"+
         "<button class='ghostBtn' id='chatNameSave' style='flex:none'>設定暱稱</button></div>")+
+      (!cloudUser&&configured?"<div class='rowBtns'><button class='bigBtn' id='chatLogin'>👤 登入 Google 帳號發言</button></div>":"")+
       "<div class='chatList' id='chatList'></div>"+
       "<div class='chatRow'><input type='text' id='chatInput' maxlength='120' "+
       "placeholder='輸入訊息…' aria-label='聊天訊息'>"+
@@ -9066,10 +9577,8 @@ function openChatModal(tab){
       body="<div class='infoBox'>👥 <b>好友系統需要帳號登入</b>：加好友邀請、好友列表與在線狀態"+
         "都綁帳號，避免訪客冒名。"+
         (configured?"請先登入 Google 帳號。":
-          "目前帳號系統尚未啟用（Firebase 設定未填入），好友功能暫時受限；"+
-          "世界聊天與組隊房間仍可使用。")+"</div>"+
-        "<div class='rowBtns'><button class='bigBtn' id='friendLogin'>👤 前往帳號登入</button></div>"+
-        "<div class='sub'>安全提醒：資料庫目前為測試模式開放規則，正式上線前會以規則鎖定。</div>";
+          "目前帳號系統尚未啟用（assets/firebase-config.js 未填入），好友功能暫時受限。")+"</div>"+
+        "<div class='rowBtns'><button class='bigBtn' id='friendLogin'>👤 前往帳號登入</button></div>";
     } else {
       body="<div class='sub'>你的好友碼：<b style='font-size:18px;color:#ffe9a8'>"+
         esc(S.friendCode||"產生中…")+"</b>（分享給朋友輸入）</div>"+
@@ -9103,6 +9612,8 @@ function openChatModal(tab){
     el("chatInput").addEventListener("keydown",function(e){
       if(e.key==="Enter"){ e.preventDefault(); send(); }
     });
+    var chatLogin=el("chatLogin");
+    if(chatLogin) chatLogin.onclick=openAccountModal;
     var nameSave=el("chatNameSave");
     if(nameSave) nameSave.onclick=function(){
       S.chatName=filterProfanity(el("chatNameInput").value.trim()).slice(0,16);
@@ -9165,6 +9676,7 @@ function startSocialPolling(){
     }
   },4000);
   setInterval(function(){ fetchAnnouncements(false); },5*60*1000);
+  setInterval(mqTryPlay,2000);
   setTimeout(function(){ fetchChat(false); },2500);
   setInterval(function(){ fetchChat(true); },25000);
   setInterval(heartbeatPresence,30000);
@@ -10146,6 +10658,14 @@ window.__game={get S(){ return S; },G:G,engine:engine,scene:scene,playerCol:play
   applyQuality:applyQuality,openQualityModal:openQualityModal,qualityMode:qualityMode,
   getAutoQualityTier:function(){ return autoQualityTier; },
   fetchAnnouncements:fetchAnnouncements,openAnnouncementModal:openAnnouncementModal,
+  mqEnqueue:mqEnqueue,mqFinish:mqFinish,mqSeenIds:mqSeenIds,
+  getMqState:function(){ return {queue:mqQueue.map(function(a){return a.id;}),
+    current:mqCurrent?mqCurrent.id:null}; },
+  playBreakthroughCutscene:playBreakthroughCutscene,CS:CS,csFinish:csFinish,
+  attemptBreakthrough:attemptBreakthrough,
+  authConfigured:authConfigured,getFirebaseConfig:function(){ return FIREBASE_CONFIG; },
+  getCloudStatus:function(){ return cloudStatus; },
+  getCloudUser:function(){ return cloudUser; },
   annState:annState,annUnreadCount:annUnreadCount,
   fetchChat:fetchChat,sendChatMessage:sendChatMessage,openChatModal:openChatModal,
   chatState:chatState,addFriendByCode:addFriendByCode,acceptFriend:acceptFriend,

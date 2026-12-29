@@ -161,7 +161,8 @@
       <input type="text" id="annTitleInput" maxlength="80" placeholder="例如 伺服器維護通知">
       <label class="f" for="annBodyInput">公告內容</label>
       <textarea id="annBodyInput" maxlength="2000" placeholder="公告內文，可換行"></textarea>
-      <label class="checkRow"><input type="checkbox" id="annPinnedInput"> 📌 置頂（跑馬燈優先顯示）</label>
+      <label class="checkRow"><input type="checkbox" id="annMarqueeInput" checked> 📣 跑馬燈橫幅（勾選才飄，每位玩家只飄一次；不勾只進公告列表）</label>
+      <label class="checkRow"><input type="checkbox" id="annPinnedInput"> 📌 置頂（公告列表優先顯示）</label>
       <label class="checkRow"><input type="checkbox" id="annActiveInput" checked> 立即上架顯示</label>
       <button class="bigBtn" id="annSaveBtn" type="button">📢 發布公告</button>
       <button class="ghostBtn" id="annCancelEditBtn" type="button" hidden
@@ -182,25 +183,23 @@
   </div>
 </div>
 
+<script src="assets/firebase-config.js"></script>
 <script async src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script async src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script>
 "use strict";
-/* ===== 帳號系統預留（與遊戲 index.html 共用同一組 Firebase 設定）=====
-   啟用步驟：①填入 FIREBASE_CONFIG 的 apiKey/appId（與遊戲相同）
-   ②ADMIN_EMAILS 填管理員 Google 信箱 ③Firebase 主控台啟用 Google 登入
-   ④授權網域加入本站網域 ⑤RTDB 換正式規則（見 firebase-setup-guide.md）。
+/* ===== 帳號系統（與遊戲 index.html 共用 assets/firebase-config.js 同一份設定）=====
+   啟用步驟見 firebase-setup-guide.md：填 apiKey/appId/adminEmail、
+   主控台啟用 Google 登入、授權網域、RTDB 貼上 firebase-rules.json。
    未填設定：維持現況（無登入保護、照常建碼）並顯示提醒。
-   填了設定：必須以管理員信箱登入才能建碼/停用/刪除，請求帶 ID token，
+   填了設定：必須以 adminEmail 管理員信箱登入才能建碼/發公告，請求帶 ID token，
    配合 RTDB 規則 auth.token.email 鎖定。 */
-var FIREBASE_CONFIG={
-  apiKey:"",
-  authDomain:"godhood-awakening.firebaseapp.com",
+var FIREBASE_CONFIG=Object.assign({
+  apiKey:"",authDomain:"godhood-awakening.firebaseapp.com",
   databaseURL:"https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app",
-  projectId:"godhood-awakening",
-  appId:""
-};
-var ADMIN_EMAILS=[/* "你的管理員信箱@gmail.com" */];
+  projectId:"godhood-awakening",appId:"",adminEmail:""
+},window.GODHOOD_FIREBASE_CONFIG||{});
+var ADMIN_EMAILS=FIREBASE_CONFIG.adminEmail?[FIREBASE_CONFIG.adminEmail]:[];
 var adminUser=null, adminAuthReady=false;
 function authConfigured(){ return !!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId); }
 function isAdmin(){
@@ -211,8 +210,7 @@ function isAdmin(){
 function refreshAuthUI(){
   var status=el("authStatus"), login=el("adminLoginBtn"), logout=el("adminLogoutBtn");
   if(!authConfigured()){
-    status.innerHTML="👤 <b>帳號系統待啟用</b>：填入 FIREBASE_CONFIG（apiKey/appId）與 "+
-      "ADMIN_EMAILS 後，此後台將改為管理員 Google 登入才能建碼/刪碼。目前維持無登入保護，請勿公開分享網址。";
+    status.innerHTML="👤 <b>帳號系統待啟用</b>：在 assets/firebase-config.js 填入 apiKey/appId/adminEmail 後，此後台將改為管理員 Google 登入才能建碼/刪碼。目前維持無登入保護，請勿公開分享網址。";
     login.hidden=true; logout.hidden=true;
     return;
   }
@@ -227,7 +225,7 @@ function refreshAuthUI(){
       "<b>"+esc(adminUser.email||adminUser.displayName||"")+"</b>"+
       (ok?"，可建立／停用／刪除禮包碼。":
         (ADMIN_EMAILS.length?"，建碼功能已鎖定，請改用管理員信箱登入。":
-          "，ADMIN_EMAILS 尚未填寫，建碼功能先鎖定（fail-closed）。"));
+          "，adminEmail 尚未填寫，建碼功能先鎖定（fail-closed）。"));
     login.hidden=true; logout.hidden=false;
   } else {
     status.innerHTML="🔒 <b>尚未登入</b>：請以管理員 Google 信箱登入後再建碼/刪碼。";
@@ -604,7 +602,9 @@ function renderAnnouncements(data){
     return "<div class='codeCard"+(off?" off":"")+"'>"+
       "<div class='codeTop'><span class='codeName' style='font-size:16px;letter-spacing:.02em'>"+
       (a.pinned?"📌 ":"")+esc(String(a.title||"公告"))+"</span>"+
-      "<span class='tag "+(off?"off":"on")+"'>"+(off?"已下架":"顯示中")+"</span></div>"+
+      "<span class='tag "+(off?"off":"on")+"'>"+(off?"已下架":"顯示中")+"</span>"+
+      "<span class='tag "+(a.marquee===false?"off":"warnTag")+"'>"+
+      (a.marquee===false?"不跑馬燈":"📣 跑馬燈・只飄一次")+"</span></div>"+
       (a.body?"<div class='rewards' style='white-space:pre-wrap'>"+esc(String(a.body))+"</div>":"")+
       "<div class='meta'>發布："+fmtTime(a.createdAt)+
       (a.updatedAt&&a.updatedAt!==a.createdAt?"　更新："+fmtTime(a.updatedAt):"")+"</div>"+
@@ -638,6 +638,7 @@ function resetAnnForm(){
   el("annTitleInput").value="";
   el("annBodyInput").value="";
   el("annPinnedInput").checked=false;
+  el("annMarqueeInput").checked=true;
   el("annActiveInput").checked=true;
 }
 el("annCancelEditBtn").addEventListener("click",function(){
@@ -652,6 +653,7 @@ el("annSaveBtn").addEventListener("click",function(){
   if(!title){ msg("annFormMsg","err","⚠️ 請輸入公告標題。"); el("annTitleInput").focus(); return; }
   var now=Date.now();
   var payload={title:title,body:body,pinned:el("annPinnedInput").checked,
+    marquee:el("annMarqueeInput").checked,
     active:el("annActiveInput").checked,updatedAt:now};
   annSaving=true;
   var btn=el("annSaveBtn");
@@ -694,6 +696,7 @@ el("annList").addEventListener("click",function(e){
     el("annTitleInput").value=String(a.title||"");
     el("annBodyInput").value=String(a.body||"");
     el("annPinnedInput").checked=!!a.pinned;
+    el("annMarqueeInput").checked=a.marquee!==false; /* 舊公告無欄位視為勾選 */
     el("annActiveInput").checked=a.active!==false;
     el("annTitleInput").focus();
     window.scrollTo({top:0,behavior:"smooth"});

@@ -1,0 +1,208 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "announcements": {
+      "$id": {
+        "$other": {
+          ".validate": false
+        },
+        ".validate": "newData.hasChildren(['title', 'createdAt'])",
+        "active": {
+          ".validate": "newData.isBoolean()"
+        },
+        "body": {
+          ".validate": "newData.isString() && newData.val().length <= 2000"
+        },
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "marquee": {
+          ".validate": "newData.isBoolean()"
+        },
+        "pinned": {
+          ".validate": "newData.isBoolean()"
+        },
+        "title": {
+          ".validate": "newData.isString() && newData.val().length <= 80"
+        },
+        "updatedAt": {
+          ".validate": "newData.isNumber()"
+        }
+      },
+      ".read": true,
+      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'"
+    },
+    "chat": {
+      "world": {
+        "$msg": {
+          "$other": {
+            ".validate": false
+          },
+          ".validate": "newData.hasChildren(['name', 'text', 'ts', 'uid'])",
+          ".write": "(auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL') || (auth != null && !data.exists() && newData.child('uid').val() === auth.uid)",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "realm": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 120"
+          },
+          "ts": {
+            ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+          },
+          "uid": {
+            ".validate": "newData.isString() && newData.val().length <= 64"
+          }
+        },
+        ".read": true
+      }
+    },
+    "feedback": {
+      "$id": {
+        "$other": {
+          ".validate": false
+        },
+        ".write": "!data.exists() && newData.hasChildren(['text', 'category', 'timestamp', 'status'])",
+        "category": {
+          ".validate": "newData.val() === 'bug' || newData.val() === 'suggestion' || newData.val() === 'other'"
+        },
+        "gameVersion": {
+          ".validate": "newData.isString() && newData.val().length <= 40"
+        },
+        "playerClass": {
+          ".validate": "newData.isString() && newData.val().length <= 30"
+        },
+        "status": {
+          ".validate": "newData.val() === 'new'"
+        },
+        "text": {
+          ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 500"
+        },
+        "timestamp": {
+          ".validate": "newData.isNumber() && newData.val() <= now + 60000"
+        },
+        "uid": {
+          ".validate": "newData.isString() && newData.val().length <= 64 && (auth == null ? newData.val() === '' : newData.val() === auth.uid)"
+        },
+        "zone": {
+          ".validate": "newData.isString() && newData.val().length <= 60"
+        }
+      },
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'"
+    },
+    "friendCodes": {
+      "$code": {
+        ".read": "auth != null",
+        ".write": "auth != null && newData.isString() && newData.val() === auth.uid"
+      }
+    },
+    "friendRequests": {
+      "$to": {
+        "$from": {
+          "$other": {
+            ".validate": false
+          },
+          ".write": "auth != null && ((auth.uid === $from && !data.exists()) || (auth.uid === $to && !newData.exists()))",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "ts": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+        ".read": "auth != null && auth.uid === $to"
+      }
+    },
+    "friends": {
+      "$uid": {
+        "$friend": {
+          "$other": {
+            ".validate": false
+          },
+          ".write": "auth != null && (auth.uid === $uid || auth.uid === $friend)",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length <= 16"
+          },
+          "since": {
+            ".validate": "newData.isNumber()"
+          }
+        },
+        ".read": "auth != null && auth.uid === $uid"
+      }
+    },
+    "giftCodes": {
+      "$code": {
+        ".read": true,
+        "redeemedBy": {
+          "$key": {
+            ".write": "auth != null && $key === 'u_' + auth.uid && !data.exists() && newData.isNumber()"
+          }
+        },
+        "redeemedCount": {
+          ".write": "auth != null && newData.isNumber() && (!data.exists() ? newData.val() === 1 : newData.val() === data.val() + 1)"
+        }
+      },
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'",
+      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'"
+    },
+    "presence": {
+      "$uid": {
+        "$other": {
+          ".validate": false
+        },
+        ".write": "auth != null && auth.uid === $uid",
+        "name": {
+          ".validate": "newData.isString() && newData.val().length <= 16"
+        },
+        "ts": {
+          ".validate": "newData.isNumber()"
+        },
+        "zone": {
+          ".validate": "newData.isString() && newData.val().length <= 20"
+        }
+      },
+      ".read": "auth != null"
+    },
+    "teams": {
+      "$code": {
+        "$other": {
+          ".validate": false
+        },
+        ".read": "auth != null",
+        ".write": "auth != null && !data.exists() && newData.child('hostId').val() === auth.uid",
+        "createdAt": {
+          ".validate": "newData.isNumber()"
+        },
+        "host": {
+          ".validate": "newData.isString() && newData.val().length <= 16"
+        },
+        "hostId": {
+          ".validate": "newData.isString() && newData.val().length <= 64"
+        },
+        "members": {
+          "$mid": {
+            "$other": {
+              ".validate": false
+            },
+            ".write": "auth != null && auth.uid === $mid",
+            "name": {
+              ".validate": "newData.isString() && newData.val().length <= 16"
+            },
+            "ts": {
+              ".validate": "newData.isNumber()"
+            }
+          }
+        }
+      }
+    },
+    "users": {
+      "$uid": {
+        ".read": "auth != null && auth.uid === $uid",
+        ".write": "auth != null && auth.uid === $uid"
+      }
+    }
+  }
+}
