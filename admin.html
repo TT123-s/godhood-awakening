@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
 <meta name="color-scheme" content="dark" />
 <link rel="icon" href="data:," />
-<title>禮包碼後台｜神格覺醒：星界聖殿</title>
+<title>禮包碼＋公告後台｜神格覺醒：星界聖殿</title>
 <style>
   * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
   body { margin:0; min-height:100dvh; background:#171c33; color:#f3ead2;
@@ -29,6 +29,9 @@
   label.f { display:block; font-size:13px; font-weight:700; margin:12px 0 5px;
     color:rgba(243,234,210,.92); }
   label.f small { font-weight:600; color:rgba(243,234,210,.6); }
+  textarea { width:100%; font:inherit; font-size:16px; color:#f3ead2; line-height:1.6;
+    background:rgba(12,14,34,.9); border:1px solid rgba(232,197,110,.5);
+    border-radius:10px; padding:10px 12px; min-height:110px; resize:vertical; }
   input[type=text], input[type=number], input[type=datetime-local] {
     width:100%; font:inherit; font-size:16px; color:#f3ead2;
     background:rgba(12,14,34,.9); border:1px solid rgba(232,197,110,.5);
@@ -96,9 +99,11 @@
 </head>
 <body>
 <div class="wrap">
-  <h1>🎁 禮包碼後台</h1>
-  <div class="sub">神格覺醒：星界聖殿 — 建立禮包碼、查看兌換次數、停用或刪除。
-    玩家在遊戲內點 HUD 的「🎁 禮包」輸入禮包碼兌換，每組每人限領一次。</div>
+  <h1>🎁 禮包碼＋📢 公告後台</h1>
+  <div class="sub">神格覺醒：星界聖殿 — 建立禮包碼、查看兌換次數、停用或刪除；
+    發布公告（遊戲內即時顯示，不用重啟或重新部署）。
+    玩家在遊戲內點 HUD 的「🎁 禮包」輸入禮包碼兌換，每組每人限領一次。
+    💎 鑽石（付費鑽）與 💠 綁鑽是兩種貨幣，禮包可分別設定。</div>
   <div class="warn" id="securityWarn">⚠️ <b>安全提醒：</b>目前資料庫為測試模式開放規則、此後台沒有登入保護，
     <b>知道這個網址的人都能建立／停用／刪除禮包碼</b>，請勿公開分享此網址。
     之後啟用帳號系統時，會改為 Firebase Auth 登入＋規則鎖定管理員信箱。</div>
@@ -146,6 +151,33 @@
       </div>
       <div class="msg" id="listMsg" role="status"></div>
       <div id="codeList"><div class="empty">載入中…</div></div>
+    </section>
+  </div>
+
+  <div class="layout" style="margin-top:16px">
+    <section class="panel form" aria-label="發布公告">
+      <h2 id="annFormTitle">📢 發布公告</h2>
+      <label class="f" for="annTitleInput">公告標題</label>
+      <input type="text" id="annTitleInput" maxlength="80" placeholder="例如 伺服器維護通知">
+      <label class="f" for="annBodyInput">公告內容</label>
+      <textarea id="annBodyInput" maxlength="2000" placeholder="公告內文，可換行"></textarea>
+      <label class="checkRow"><input type="checkbox" id="annPinnedInput"> 📌 置頂（跑馬燈優先顯示）</label>
+      <label class="checkRow"><input type="checkbox" id="annActiveInput" checked> 立即上架顯示</label>
+      <button class="bigBtn" id="annSaveBtn" type="button">📢 發布公告</button>
+      <button class="ghostBtn" id="annCancelEditBtn" type="button" hidden
+        style="width:100%;margin-top:8px">取消編輯</button>
+      <div class="msg" id="annFormMsg" role="status"></div>
+      <div class="sub" style="margin-top:10px">公告寫入 Firebase RTDB
+        <code>announcements/</code>，遊戲啟動與每 5 分鐘自動拉取，
+        玩家不用重啟遊戲就會看到。</div>
+    </section>
+    <section class="panel" aria-label="公告列表">
+      <div class="listHead">
+        <h2>公告列表</h2>
+        <button class="ghostBtn" id="annRefreshBtn" type="button">↻ 重新整理</button>
+      </div>
+      <div class="msg" id="annListMsg" role="status"></div>
+      <div id="annList"><div class="empty">載入中…</div></div>
     </section>
   </div>
 </div>
@@ -203,12 +235,14 @@ function refreshAuthUI(){
   }
   var locked=!isAdmin();
   el("createBtn").disabled=locked;
+  var annSave=el("annSaveBtn"); if(annSave) annSave.disabled=locked;
   Array.prototype.forEach.call(
-    document.querySelectorAll("[data-toggle],[data-del]"),function(b){ b.disabled=locked; });
+    document.querySelectorAll("[data-toggle],[data-del],[data-ann-toggle],[data-ann-del],[data-ann-edit]"),
+    function(b){ b.disabled=locked; });
 }
 function initAdminAuth(){
   refreshAuthUI();
-  if(!authConfigured()){ loadList(); return; }
+  if(!authConfigured()){ loadList(); loadAnnouncements(); return; }
   var tries=0;
   var timer=setInterval(function(){
     tries++;
@@ -219,7 +253,7 @@ function initAdminAuth(){
         firebase.auth().getRedirectResult().catch(function(){});
         firebase.auth().onAuthStateChanged(function(user){
           adminUser=user; adminAuthReady=true;
-          refreshAuthUI(); loadList();
+          refreshAuthUI(); loadList(); loadAnnouncements();
         });
       }catch(err){
         adminAuthReady=true;
@@ -250,7 +284,8 @@ el("adminLogoutBtn").addEventListener("click",function(){
 var DB_URL="https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app/giftCodes";
 var REWARD_FIELDS=[
   {key:"gold",label:"🪙 金幣"},
-  {key:"diamonds",label:"💎 鑽石"},
+  {key:"diamonds",label:"💎 鑽石（付費鑽）"},
+  {key:"boundDiamonds",label:"💠 綁鑽"},
   {key:"divinity",label:"✨ 神力"},
   {key:"classChangeCards",label:"🎫 轉職卡"},
   {key:"luckCards",label:"🍀 幸運保護卡"},
@@ -542,6 +577,171 @@ el("codeList").addEventListener("click",function(e){
         delBtn.classList.remove("confirm");
         delBtn.textContent="🗑 刪除";
         msg("listMsg","err","❌ 刪除失敗："+(err&&err.message?err.message:err));
+      });
+  }
+});
+
+
+/* ---- 公告管理（announcements/{id}） ---- */
+var ANN_DB_URL="https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app/announcements";
+var annEditingId=null, annCache={};
+function renderAnnouncements(data){
+  annCache=(data&&typeof data==="object")?data:{};
+  var box=el("annList");
+  var ids=Object.keys(annCache);
+  if(!ids.length){
+    box.innerHTML="<div class='empty'>目前還沒有公告，用左邊（手機在上方）的表單發布第一則。</div>";
+    return;
+  }
+  ids.sort(function(a,b){
+    var x=annCache[a]||{},y=annCache[b]||{};
+    if(!!x.pinned!==!!y.pinned) return x.pinned?-1:1;
+    return (Number(y.createdAt)||0)-(Number(x.createdAt)||0);
+  });
+  box.innerHTML=ids.map(function(id){
+    var a=annCache[id]||{};
+    var off=a.active===false;
+    return "<div class='codeCard"+(off?" off":"")+"'>"+
+      "<div class='codeTop'><span class='codeName' style='font-size:16px;letter-spacing:.02em'>"+
+      (a.pinned?"📌 ":"")+esc(String(a.title||"公告"))+"</span>"+
+      "<span class='tag "+(off?"off":"on")+"'>"+(off?"已下架":"顯示中")+"</span></div>"+
+      (a.body?"<div class='rewards' style='white-space:pre-wrap'>"+esc(String(a.body))+"</div>":"")+
+      "<div class='meta'>發布："+fmtTime(a.createdAt)+
+      (a.updatedAt&&a.updatedAt!==a.createdAt?"　更新："+fmtTime(a.updatedAt):"")+"</div>"+
+      "<div class='cardBtns'>"+
+      "<button type='button' class='ghostBtn' data-ann-edit='"+esc(id)+"'>✏️ 編輯</button>"+
+      "<button type='button' class='toggleBtn' data-ann-toggle='"+esc(id)+
+        "' data-on='"+(off?"1":"0")+"'>"+(off?"▶ 上架":"⏸ 下架")+"</button>"+
+      "<button type='button' class='delBtn' data-ann-del='"+esc(id)+"'>🗑 刪除</button>"+
+      "</div></div>";
+  }).join("");
+  refreshAuthUI();
+}
+var loadingAnn=false;
+function loadAnnouncements(keepMsg){
+  if(loadingAnn) return;
+  loadingAnn=true;
+  if(!keepMsg) msg("annListMsg","","");
+  dbFetch(ANN_DB_URL+".json").then(function(data){
+    renderAnnouncements(data);
+  }).catch(function(err){
+    el("annList").innerHTML="<div class='empty'>公告列表載入失敗，請檢查網路後按「重新整理」。</div>";
+    msg("annListMsg","err","❌ 載入失敗："+(err&&err.message?err.message:err));
+  }).then(function(){ loadingAnn=false; });
+}
+el("annRefreshBtn").addEventListener("click",function(){ loadAnnouncements(); });
+function resetAnnForm(){
+  annEditingId=null;
+  el("annFormTitle").textContent="📢 發布公告";
+  el("annSaveBtn").textContent="📢 發布公告";
+  el("annCancelEditBtn").hidden=true;
+  el("annTitleInput").value="";
+  el("annBodyInput").value="";
+  el("annPinnedInput").checked=false;
+  el("annActiveInput").checked=true;
+}
+el("annCancelEditBtn").addEventListener("click",function(){
+  resetAnnForm(); msg("annFormMsg","","");
+});
+var annSaving=false;
+el("annSaveBtn").addEventListener("click",function(){
+  if(annSaving) return;
+  if(!isAdmin()){ msg("annFormMsg","err","🔒 請先以管理員信箱登入才能發布公告。"); return; }
+  var title=el("annTitleInput").value.trim().slice(0,80);
+  var body=el("annBodyInput").value.trim().slice(0,2000);
+  if(!title){ msg("annFormMsg","err","⚠️ 請輸入公告標題。"); el("annTitleInput").focus(); return; }
+  var now=Date.now();
+  var payload={title:title,body:body,pinned:el("annPinnedInput").checked,
+    active:el("annActiveInput").checked,updatedAt:now};
+  annSaving=true;
+  var btn=el("annSaveBtn");
+  btn.disabled=true; btn.textContent="儲存中…";
+  msg("annFormMsg","","");
+  var req;
+  if(annEditingId){
+    payload.createdAt=Number((annCache[annEditingId]||{}).createdAt)||now;
+    req=dbFetch(ANN_DB_URL+"/"+encodeURIComponent(annEditingId)+".json",
+      jsonOpts("PUT",payload));
+  } else {
+    payload.createdAt=now;
+    req=dbFetch(ANN_DB_URL+".json",jsonOpts("POST",payload));
+  }
+  req.then(function(){
+    msg("annFormMsg","ok","✅ 公告已"+(annEditingId?"更新":"發布")+
+      "，玩家遊戲內會自動拉取顯示（不用重啟）。");
+    resetAnnForm();
+    loadAnnouncements(true);
+  }).catch(function(err){
+    msg("annFormMsg","err","❌ 儲存失敗："+(err&&err.message?err.message:err));
+  }).then(function(){
+    annSaving=false; btn.disabled=false;
+    btn.textContent=annEditingId?"💾 儲存公告修改":"📢 發布公告";
+  });
+});
+el("annList").addEventListener("click",function(e){
+  var t=e.target;
+  var editBtn=t.closest("[data-ann-edit]");
+  var toggleBtn=t.closest("[data-ann-toggle]");
+  var delBtn=t.closest("[data-ann-del]");
+  if(editBtn){
+    if(!isAdmin()){ msg("annListMsg","err","🔒 請先以管理員信箱登入。"); return; }
+    var id=editBtn.getAttribute("data-ann-edit");
+    var a=annCache[id]||{};
+    annEditingId=id;
+    el("annFormTitle").textContent="✏️ 編輯公告";
+    el("annSaveBtn").textContent="💾 儲存公告修改";
+    el("annCancelEditBtn").hidden=false;
+    el("annTitleInput").value=String(a.title||"");
+    el("annBodyInput").value=String(a.body||"");
+    el("annPinnedInput").checked=!!a.pinned;
+    el("annActiveInput").checked=a.active!==false;
+    el("annTitleInput").focus();
+    window.scrollTo({top:0,behavior:"smooth"});
+    return;
+  }
+  if(toggleBtn){
+    if(!isAdmin()){ msg("annListMsg","err","🔒 請先以管理員信箱登入。"); return; }
+    var tId=toggleBtn.getAttribute("data-ann-toggle");
+    var turnOn=toggleBtn.getAttribute("data-on")==="1";
+    toggleBtn.disabled=true;
+    dbFetch(ANN_DB_URL+"/"+encodeURIComponent(tId)+".json",
+      jsonOpts("PATCH",{active:turnOn,updatedAt:Date.now()})).then(function(){
+      msg("annListMsg","ok","✅ 公告已"+(turnOn?"上架":"下架")+"。");
+      loadAnnouncements(true);
+    }).catch(function(err){
+      toggleBtn.disabled=false;
+      msg("annListMsg","err","❌ 操作失敗："+(err&&err.message?err.message:err));
+    });
+    return;
+  }
+  if(delBtn){
+    if(!isAdmin()){ msg("annListMsg","err","🔒 請先以管理員信箱登入。"); return; }
+    var dId=delBtn.getAttribute("data-ann-del");
+    if(delBtn.getAttribute("data-confirm")!=="1"){
+      delBtn.setAttribute("data-confirm","1");
+      delBtn.classList.add("confirm");
+      delBtn.textContent="⚠️ 確定刪除？再點一次";
+      setTimeout(function(){
+        if(delBtn.isConnected){
+          delBtn.removeAttribute("data-confirm");
+          delBtn.classList.remove("confirm");
+          delBtn.textContent="🗑 刪除";
+        }
+      },4000);
+      return;
+    }
+    delBtn.disabled=true; delBtn.textContent="刪除中…";
+    dbFetch(ANN_DB_URL+"/"+encodeURIComponent(dId)+".json",{method:"DELETE"})
+      .then(function(){
+        msg("annListMsg","ok","✅ 公告已刪除。");
+        if(annEditingId===dId) resetAnnForm();
+        loadAnnouncements(true);
+      }).catch(function(err){
+        delBtn.disabled=false;
+        delBtn.removeAttribute("data-confirm");
+        delBtn.classList.remove("confirm");
+        delBtn.textContent="🗑 刪除";
+        msg("annListMsg","err","❌ 刪除失敗："+(err&&err.message?err.message:err));
       });
   }
 });
