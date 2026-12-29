@@ -325,8 +325,7 @@ function dbFetch(url,opts){
   };
   if(authConfigured()&&adminUser){
     return adminUser.getIdToken().then(function(token){
-      opts.headers=Object.assign({},opts.headers||{},
-        {"Authorization":"Bearer "+token});
+      url=url+(url.indexOf("?")>=0?"&":"?")+"auth="+encodeURIComponent(token);
       return run();
     });
   }

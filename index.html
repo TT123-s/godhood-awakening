@@ -1823,7 +1823,7 @@ function authConfigured(){
 var cloudUser=null, cloudReady=false, cloudTimer=null, cloudToken="", cloudDirty=false;
 var cloudStatus=authConfigured()?"未登入（單機存檔）":"帳號系統待啟用（單機存檔）";
 function cloudSaveUrl(uid){
-  return FIREBASE_CONFIG.databaseURL+"/users/"+encodeURIComponent(uid)+"/save.json";
+  return FIREBASE_CONFIG.databaseURL+"/users/"+encodeURIComponent(uid)+"/save.json"+(cloudToken?("?auth="+encodeURIComponent(cloudToken)):"");
 }
 function cloudHeaders(token){
   return {"Content-Type":"application/json","Authorization":"Bearer "+token};
@@ -8979,8 +8979,7 @@ function giftFetch(url,opts){
   if(cloudUser&&cloudUser.getIdToken){
     return cloudUser.getIdToken().then(function(token){
       cloudToken=token;
-      opts.headers=Object.assign({},opts.headers||{},
-        {"Authorization":"Bearer "+token});
+      url=url+(url.indexOf("?")>=0?"&":"?")+"auth="+encodeURIComponent(token);
       return run();
     }).catch(function(){ return run(); });
   }
