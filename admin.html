@@ -1,0 +1,552 @@
+<!doctype html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+<meta name="color-scheme" content="dark" />
+<link rel="icon" href="data:," />
+<title>禮包碼後台｜神格覺醒：星界聖殿</title>
+<style>
+  * { box-sizing:border-box; -webkit-tap-highlight-color:transparent; }
+  body { margin:0; min-height:100dvh; background:#171c33; color:#f3ead2;
+    font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",system-ui,sans-serif;
+    padding:16px 14px calc(28px + env(safe-area-inset-bottom,0px)); }
+  .wrap { max-width:1080px; margin:0 auto; }
+  h1 { margin:2px 0 4px; font-size:23px; letter-spacing:.1em; color:#ffe9a8; }
+  .sub { font-size:13px; line-height:1.65; color:rgba(243,234,210,.85); margin-bottom:12px; }
+  .warn { border:1px solid rgba(255,150,90,.7); background:rgba(90,40,14,.42);
+    border-radius:12px; padding:11px 14px; font-size:13.5px; line-height:1.7; margin-bottom:16px; }
+  .warn b { color:#ffb38a; }
+  .layout { display:grid; grid-template-columns:1fr; gap:16px; align-items:start; }
+  @media (min-width:880px) {
+    .layout { grid-template-columns:400px 1fr; }
+    .panel.form { position:sticky; top:16px; }
+  }
+  .panel { background:linear-gradient(180deg,rgba(30,32,66,.97),rgba(18,19,44,.97));
+    border:1px solid rgba(232,197,110,.5); border-radius:16px; padding:16px;
+    box-shadow:0 18px 50px rgba(0,0,0,.5); }
+  .panel h2 { margin:0 0 12px; font-size:17px; letter-spacing:.08em; color:#ffe9a8; }
+  label.f { display:block; font-size:13px; font-weight:700; margin:12px 0 5px;
+    color:rgba(243,234,210,.92); }
+  label.f small { font-weight:600; color:rgba(243,234,210,.6); }
+  input[type=text], input[type=number], input[type=datetime-local] {
+    width:100%; font:inherit; font-size:16px; color:#f3ead2;
+    background:rgba(12,14,34,.9); border:1px solid rgba(232,197,110,.5);
+    border-radius:10px; padding:10px 12px; min-height:46px; }
+  input:focus { outline:2px solid rgba(255,217,122,.7); outline-offset:1px; }
+  #codeInput { font-weight:900; letter-spacing:.18em; text-transform:uppercase; }
+  .codeRow { display:flex; gap:8px; }
+  .codeRow input { flex:1; min-width:0; }
+  .sec { font-size:12px; font-weight:900; letter-spacing:.14em; color:#8ef3ff; margin:18px 0 2px; }
+  .grid2 { display:grid; grid-template-columns:1fr 1fr; gap:0 12px; }
+  .checkRow { display:flex; align-items:center; gap:9px; font-size:14.5px; font-weight:700;
+    margin:16px 0 4px; cursor:pointer; }
+  .checkRow input { width:21px; height:21px; accent-color:#e8c56e; }
+  button { font:inherit; cursor:pointer; border-radius:11px; min-height:46px;
+    transition:transform .12s ease, filter .12s ease; }
+  button:active { transform:scale(.97); }
+  button:disabled { opacity:.45; cursor:default; transform:none; }
+  .bigBtn { width:100%; margin-top:16px; padding:12px 16px; font-size:16px; font-weight:900;
+    letter-spacing:.08em; color:#241a05;
+    background:linear-gradient(180deg,#ffe9a8,#e8c56e); border:1px solid #fff3cf; }
+  .ghostBtn { padding:10px 15px; font-size:14px; font-weight:800; color:#f3ead2;
+    background:rgba(70,80,150,.35); border:1px solid rgba(150,170,255,.45); }
+  .msg { display:none; border-radius:11px; padding:10px 13px; font-size:13.5px;
+    line-height:1.65; margin-top:12px; word-break:break-word; }
+  .msg.ok { display:block; border:1px solid rgba(110,231,183,.65);
+    background:rgba(6,60,40,.45); color:#a7f3d0; }
+  .msg.err { display:block; border:1px solid rgba(255,150,150,.7);
+    background:rgba(90,14,24,.45); color:#fecdd3; }
+  .listHead { display:flex; align-items:center; gap:10px; }
+  .listHead h2 { flex:1; margin:0; }
+  .listHead .ghostBtn { min-height:40px; padding:7px 14px; }
+  .empty { font-size:14px; line-height:1.7; color:rgba(243,234,210,.75);
+    border:1px dashed rgba(150,170,255,.4); border-radius:12px; padding:18px 14px;
+    text-align:center; margin-top:14px; }
+  .codeCard { border:1px solid rgba(150,170,255,.32); border-radius:13px;
+    background:rgba(24,27,58,.75); padding:13px 14px; margin-top:12px; }
+  .codeCard.off { opacity:.62; }
+  .codeTop { display:flex; align-items:center; gap:9px; flex-wrap:wrap; }
+  .codeName { font-size:18px; font-weight:900; letter-spacing:.14em; color:#ffe9a8;
+    word-break:break-all; }
+  .tag { font-size:11.5px; font-weight:900; letter-spacing:.06em; padding:3px 9px;
+    border-radius:999px; border:1px solid; white-space:nowrap; }
+  .tag.on { color:#a7f3d0; border-color:rgba(110,231,183,.65); background:rgba(6,60,40,.4); }
+  .tag.off { color:#fecdd3; border-color:rgba(255,150,150,.65); background:rgba(90,14,24,.4); }
+  .tag.warnTag { color:#fde68a; border-color:rgba(253,230,138,.6); background:rgba(90,60,6,.4); }
+  .rewards { font-size:13.5px; line-height:1.75; margin-top:7px; }
+  .rewards b { color:#8ef3ff; font-variant-numeric:tabular-nums; }
+  .meta { font-size:12.5px; line-height:1.75; color:rgba(243,234,210,.78);
+    font-variant-numeric:tabular-nums; margin-top:3px; word-break:break-word; }
+  .cardBtns { display:flex; flex-wrap:wrap; gap:8px; margin-top:11px; }
+  .cardBtns button { flex:1 1 auto; min-height:42px; padding:8px 13px;
+    font-size:13.5px; font-weight:800; }
+  .toggleBtn { color:#241a05; background:linear-gradient(180deg,#ffe9a8,#e8c56e);
+    border:1px solid #fff3cf; }
+  .delBtn { color:#fecdd3; background:rgba(90,14,24,.5);
+    border:1px solid rgba(255,150,150,.6); }
+  .delBtn.confirm { color:#2a060d; background:linear-gradient(180deg,#ffb3c2,#e64560);
+    border-color:#ffd7dc; }
+  .authPanel { display:flex; align-items:center; gap:10px; flex-wrap:wrap;
+    border:1px solid rgba(142,243,255,.45); background:rgba(20,50,80,.35);
+    border-radius:12px; padding:11px 14px; margin-bottom:16px; font-size:13.5px; line-height:1.6; }
+  .authPanel .grow { flex:1; min-width:220px; }
+  .authPanel button { min-height:42px; padding:8px 16px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>🎁 禮包碼後台</h1>
+  <div class="sub">神格覺醒：星界聖殿 — 建立禮包碼、查看兌換次數、停用或刪除。
+    玩家在遊戲內點 HUD 的「🎁 禮包」輸入禮包碼兌換，每組每人限領一次。</div>
+  <div class="warn" id="securityWarn">⚠️ <b>安全提醒：</b>目前資料庫為測試模式開放規則、此後台沒有登入保護，
+    <b>知道這個網址的人都能建立／停用／刪除禮包碼</b>，請勿公開分享此網址。
+    之後啟用帳號系統時，會改為 Firebase Auth 登入＋規則鎖定管理員信箱。</div>
+  <div class="authPanel" id="authPanel">
+    <div class="grow" id="authStatus">👤 管理員登入：檢查設定中…</div>
+    <button class="ghostBtn" id="adminLoginBtn" type="button" hidden>🔐 Google 登入</button>
+    <button class="ghostBtn" id="adminLogoutBtn" type="button" hidden>登出</button>
+  </div>
+
+  <div class="layout">
+    <section class="panel form" aria-label="建立禮包碼">
+      <h2>建立禮包碼</h2>
+      <label class="f" for="codeInput">禮包碼 <small>（英文字母、數字、-、_，3~32 字，不分大小寫）</small></label>
+      <div class="codeRow">
+        <input type="text" id="codeInput" maxlength="32" placeholder="例如 WELCOME2026"
+          autocomplete="off" autocapitalize="characters" autocorrect="off" spellcheck="false">
+        <button class="ghostBtn" id="randomBtn" type="button">🎲 隨機產生</button>
+      </div>
+
+      <div class="sec">獎勵內容（0 = 不給）</div>
+      <div class="grid2" id="rewardGrid"></div>
+
+      <div class="sec">神格碎片</div>
+      <div class="grid2" id="shardGrid"></div>
+
+      <div class="sec">強化材料</div>
+      <div class="grid2" id="itemGrid"></div>
+
+      <label class="f" for="expiresInput">有效期限 <small>（留空 = 不限期）</small></label>
+      <input type="datetime-local" id="expiresInput">
+      <label class="f" for="maxInput">總兌換上限 <small>（留空 = 不限次數）</small></label>
+      <input type="number" id="maxInput" min="1" step="1" inputmode="numeric" placeholder="例如 100">
+      <label class="f" for="noteInput">備註 <small>（只有後台看得到）</small></label>
+      <input type="text" id="noteInput" maxlength="80" placeholder="例如 新手禮包、活動用">
+      <label class="checkRow"><input type="checkbox" id="activeInput" checked> 建立後立即啟用</label>
+
+      <button class="bigBtn" id="createBtn" type="button">🎁 建立禮包碼</button>
+      <div class="msg" id="formMsg" role="status"></div>
+    </section>
+
+    <section class="panel" aria-label="禮包碼列表">
+      <div class="listHead">
+        <h2>禮包碼列表</h2>
+        <button class="ghostBtn" id="refreshBtn" type="button">↻ 重新整理</button>
+      </div>
+      <div class="msg" id="listMsg" role="status"></div>
+      <div id="codeList"><div class="empty">載入中…</div></div>
+    </section>
+  </div>
+</div>
+
+<script async src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script async src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script>
+"use strict";
+/* ===== 帳號系統預留（與遊戲 index.html 共用同一組 Firebase 設定）=====
+   啟用步驟：①填入 FIREBASE_CONFIG 的 apiKey/appId（與遊戲相同）
+   ②ADMIN_EMAILS 填管理員 Google 信箱 ③Firebase 主控台啟用 Google 登入
+   ④授權網域加入本站網域 ⑤RTDB 換正式規則（見 firebase-setup-guide.md）。
+   未填設定：維持現況（無登入保護、照常建碼）並顯示提醒。
+   填了設定：必須以管理員信箱登入才能建碼/停用/刪除，請求帶 ID token，
+   配合 RTDB 規則 auth.token.email 鎖定。 */
+var FIREBASE_CONFIG={
+  apiKey:"",
+  authDomain:"godhood-awakening.firebaseapp.com",
+  databaseURL:"https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app",
+  projectId:"godhood-awakening",
+  appId:""
+};
+var ADMIN_EMAILS=[/* "你的管理員信箱@gmail.com" */];
+var adminUser=null, adminAuthReady=false;
+function authConfigured(){ return !!(FIREBASE_CONFIG.apiKey&&FIREBASE_CONFIG.appId); }
+function isAdmin(){
+  if(!authConfigured()) return true; /* 未啟用：維持現況 */
+  return !!(adminUser&&adminUser.email&&
+    ADMIN_EMAILS.indexOf(adminUser.email)>=0);
+}
+function refreshAuthUI(){
+  var status=el("authStatus"), login=el("adminLoginBtn"), logout=el("adminLogoutBtn");
+  if(!authConfigured()){
+    status.innerHTML="👤 <b>帳號系統待啟用</b>：填入 FIREBASE_CONFIG（apiKey/appId）與 "+
+      "ADMIN_EMAILS 後，此後台將改為管理員 Google 登入才能建碼/刪碼。目前維持無登入保護，請勿公開分享網址。";
+    login.hidden=true; logout.hidden=true;
+    return;
+  }
+  el("securityWarn").style.display="none";
+  if(!adminAuthReady){
+    status.textContent="👤 管理員登入：載入帳號服務中…";
+    login.hidden=true; logout.hidden=true; return;
+  }
+  if(adminUser){
+    var ok=isAdmin();
+    status.innerHTML=(ok?"✅ 管理員已登入：":"⚠️ 已登入但非管理員信箱：")+
+      "<b>"+esc(adminUser.email||adminUser.displayName||"")+"</b>"+
+      (ok?"，可建立／停用／刪除禮包碼。":
+        (ADMIN_EMAILS.length?"，建碼功能已鎖定，請改用管理員信箱登入。":
+          "，ADMIN_EMAILS 尚未填寫，建碼功能先鎖定（fail-closed）。"));
+    login.hidden=true; logout.hidden=false;
+  } else {
+    status.innerHTML="🔒 <b>尚未登入</b>：請以管理員 Google 信箱登入後再建碼/刪碼。";
+    login.hidden=false; logout.hidden=true;
+  }
+  var locked=!isAdmin();
+  el("createBtn").disabled=locked;
+  Array.prototype.forEach.call(
+    document.querySelectorAll("[data-toggle],[data-del]"),function(b){ b.disabled=locked; });
+}
+function initAdminAuth(){
+  refreshAuthUI();
+  if(!authConfigured()){ loadList(); return; }
+  var tries=0;
+  var timer=setInterval(function(){
+    tries++;
+    if(window.firebase&&firebase.auth){
+      clearInterval(timer);
+      try{
+        if(!firebase.apps.length) firebase.initializeApp(FIREBASE_CONFIG);
+        firebase.auth().getRedirectResult().catch(function(){});
+        firebase.auth().onAuthStateChanged(function(user){
+          adminUser=user; adminAuthReady=true;
+          refreshAuthUI(); loadList();
+        });
+      }catch(err){
+        adminAuthReady=true;
+        el("authStatus").textContent="⚠️ 帳號服務初始化失敗："+(err.message||err);
+      }
+    } else if(tries>40){
+      clearInterval(timer); adminAuthReady=true;
+      el("authStatus").textContent="⚠️ 帳號服務載入失敗，請檢查網路後重新整理。";
+    }
+  },500);
+}
+el("adminLoginBtn").addEventListener("click",function(){
+  if(!window.firebase||!firebase.auth) return;
+  var provider=new firebase.auth.GoogleAuthProvider();
+  firebase.auth().signInWithPopup(provider).catch(function(err){
+    if(err&&(err.code==="auth/popup-blocked"||err.code==="auth/cancelled-popup-request"))
+      firebase.auth().signInWithRedirect(provider);
+    else if(err&&err.code!=="auth/popup-closed-by-user")
+      msg("formMsg","err","登入失敗："+(err.message||err.code));
+  });
+});
+el("adminLogoutBtn").addEventListener("click",function(){
+  if(window.firebase&&firebase.auth) firebase.auth().signOut();
+});
+/* 禮包碼後台：直接以 fetch 操作 Firebase RTDB REST（giftCodes/{code}）。
+   與遊戲前端共用同一份獎勵欄位定義，對照存檔 S：
+   gold/diamonds/divinity/classChangeCards/luckCards/godCards/shards[5]/items{...} */
+var DB_URL="https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app/giftCodes";
+var REWARD_FIELDS=[
+  {key:"gold",label:"🪙 金幣"},
+  {key:"diamonds",label:"💎 鑽石"},
+  {key:"divinity",label:"✨ 神力"},
+  {key:"classChangeCards",label:"🎫 轉職卡"},
+  {key:"luckCards",label:"🍀 幸運保護卡"},
+  {key:"godCards",label:"👑 神格保護卡"}];
+var SHARD_NAMES=["翡翠神格碎片","幻狐神格碎片","雷霆神格碎片","骸骨神格碎片","涅槃神格碎片"];
+var SHARD_ICONS=["🟢","🟣","🔵","⚪","🔴"];
+var ITEM_FIELDS=[
+  {key:"scrollLow",label:"📜 初級強化卷軸"},
+  {key:"scrollMid",label:"📘 中級強化卷軸"},
+  {key:"scrollHigh",label:"📙 高級強化卷軸"},
+  {key:"blessGem",label:"🔮 祝福寶石"},
+  {key:"protectScroll",label:"🛡️ 保護卷軸"}];
+
+function el(id){ return document.getElementById(id); }
+function esc(s){ return String(s).replace(/&/g,"&amp;").replace(/</g,"&lt;")
+  .replace(/>/g,"&gt;").replace(/"/g,"&quot;"); }
+function fmt(n){ return Math.floor(Number(n)||0).toLocaleString("en-US"); }
+function fmtTime(ts){
+  if(!ts) return "—";
+  return new Date(Number(ts)).toLocaleString("zh-TW",{hour12:false});
+}
+function msg(id,kind,text){
+  var m=el(id); m.className="msg"+(kind?" "+kind:""); m.textContent=text||"";
+}
+function dbFetch(url,opts){
+  opts=opts||{};
+  var run=function(){
+    if(window.AbortController){
+      var ctrl=new AbortController();
+      opts.signal=ctrl.signal;
+      setTimeout(function(){ try{ ctrl.abort(); }catch(e){} },15000);
+    }
+    return fetch(url,opts).then(function(r){
+      if(!r.ok) return r.text().then(function(t){
+        throw new Error("伺服器回應 HTTP "+r.status+(t?"："+t.slice(0,140):""));
+      });
+      return r.json().catch(function(){ return null; });
+    });
+  };
+  if(authConfigured()&&adminUser){
+    return adminUser.getIdToken().then(function(token){
+      opts.headers=Object.assign({},opts.headers||{},
+        {"Authorization":"Bearer "+token});
+      return run();
+    });
+  }
+  return run();
+}
+function jsonOpts(method,body){
+  return {method:method,headers:{"Content-Type":"application/json"},
+    body:JSON.stringify(body)};
+}
+
+/* ---- 表單欄位 ---- */
+function numField(id,label){
+  return "<div><label class='f' for='"+id+"'>"+label+"</label>"+
+    "<input type='number' id='"+id+"' min='0' step='1' inputmode='numeric' value='0'></div>";
+}
+el("rewardGrid").innerHTML=REWARD_FIELDS.map(function(f){
+  return numField("rw_"+f.key,f.label);
+}).join("");
+el("shardGrid").innerHTML=SHARD_NAMES.map(function(name,i){
+  return numField("rw_shard"+i,SHARD_ICONS[i]+" "+name);
+}).join("");
+el("itemGrid").innerHTML=ITEM_FIELDS.map(function(f){
+  return numField("rw_item_"+f.key,f.label);
+}).join("");
+
+function readNum(id){
+  var n=Math.floor(Number(el(id).value)||0);
+  return n>0?n:0;
+}
+function readRewards(){
+  var rw={shards:[],items:{}};
+  REWARD_FIELDS.forEach(function(f){ rw[f.key]=readNum("rw_"+f.key); });
+  for(var i=0;i<5;i++) rw.shards.push(readNum("rw_shard"+i));
+  ITEM_FIELDS.forEach(function(f){ rw.items[f.key]=readNum("rw_item_"+f.key); });
+  return rw;
+}
+function rewardSummary(rw){
+  if(!rw||typeof rw!=="object") return "（無獎勵）";
+  var parts=[];
+  REWARD_FIELDS.forEach(function(f){
+    if(Number(rw[f.key])>0) parts.push(f.label+" <b>+"+fmt(rw[f.key])+"</b>");
+  });
+  var sh=rw.shards||{};
+  for(var i=0;i<5;i++){
+    if(Number(sh[i])>0)
+      parts.push(SHARD_ICONS[i]+" "+SHARD_NAMES[i]+" <b>+"+fmt(sh[i])+"</b>");
+  }
+  ITEM_FIELDS.forEach(function(f){
+    var n=rw.items?Number(rw.items[f.key]):0;
+    if(n>0) parts.push(f.label+" <b>+"+fmt(n)+"</b>");
+  });
+  return parts.length?parts.join("　"):"（無獎勵）";
+}
+function hasAnyReward(rw){
+  var any=REWARD_FIELDS.some(function(f){ return rw[f.key]>0; });
+  if(any) return true;
+  if(rw.shards.some(function(n){ return n>0; })) return true;
+  return ITEM_FIELDS.some(function(f){ return rw.items[f.key]>0; });
+}
+
+/* ---- 隨機碼 ---- */
+el("randomBtn").addEventListener("click",function(){
+  var chars="ABCDEFGHJKLMNPQRSTUVWXYZ23456789", code="";
+  var buf=new Uint32Array(10);
+  if(window.crypto&&crypto.getRandomValues) crypto.getRandomValues(buf);
+  else for(var i=0;i<10;i++) buf[i]=Math.floor(Math.random()*4294967296);
+  for(var j=0;j<10;j++) code+=chars[buf[j]%chars.length];
+  el("codeInput").value=code;
+  msg("formMsg","","");
+});
+
+/* ---- 建立 ---- */
+var creating=false;
+el("createBtn").addEventListener("click",function(){
+  if(creating) return;
+  if(!isAdmin()){ msg("formMsg","err","🔒 請先以管理員信箱登入才能建立禮包碼。"); return; }
+  var code=el("codeInput").value.trim().toUpperCase().replace(/\s+/g,"");
+  el("codeInput").value=code;
+  if(!/^[A-Z0-9_-]{3,32}$/.test(code)){
+    msg("formMsg","err","⚠️ 禮包碼格式不正確（英文字母、數字、-、_，3~32 字）。");
+    el("codeInput").focus(); return;
+  }
+  var rewards=readRewards();
+  if(!hasAnyReward(rewards)){
+    msg("formMsg","err","⚠️ 至少要設定一項獎勵數量大於 0。"); return;
+  }
+  var expiresAt=null;
+  if(el("expiresInput").value){
+    expiresAt=new Date(el("expiresInput").value).getTime();
+    if(!expiresAt||expiresAt<=Date.now()){
+      msg("formMsg","err","⚠️ 有效期限必須晚於現在，或留空表示不限期。"); return;
+    }
+  }
+  var maxRedeem=null;
+  if(el("maxInput").value.trim()!==""){
+    maxRedeem=Math.floor(Number(el("maxInput").value)||0);
+    if(maxRedeem<1){
+      msg("formMsg","err","⚠️ 總兌換上限至少為 1，或留空表示不限次數。"); return;
+    }
+  }
+  var payload={
+    rewards:rewards,
+    expiresAt:expiresAt,
+    maxRedeem:maxRedeem,
+    redeemedCount:0,
+    active:el("activeInput").checked,
+    note:el("noteInput").value.trim().slice(0,80),
+    createdAt:Date.now()
+  };
+  creating=true;
+  var btn=el("createBtn");
+  btn.disabled=true; btn.textContent="建立中…";
+  msg("formMsg","","");
+  /* 先查同名碼，避免 PUT 覆蓋掉既有碼的兌換紀錄 */
+  dbFetch(DB_URL+"/"+encodeURIComponent(code)+".json").then(function(existing){
+    if(existing&&typeof existing==="object")
+      throw new Error("禮包碼「"+code+"」已存在，請換一組，或先在列表刪除舊的再建立。");
+    return dbFetch(DB_URL+"/"+encodeURIComponent(code)+".json",jsonOpts("PUT",payload));
+  }).then(function(){
+    msg("formMsg","ok","✅ 已建立禮包碼「"+code+"」"+
+      (payload.active?"，玩家現在就能兌換。":"（目前停用中，啟用後才能兌換）。"));
+    el("codeInput").value="";
+    loadList();
+  }).catch(function(err){
+    msg("formMsg","err","❌ 建立失敗："+(err&&err.message?err.message:err));
+  }).then(function(){
+    creating=false;
+    btn.disabled=false; btn.textContent="🎁 建立禮包碼";
+  });
+});
+
+/* ---- 列表 ---- */
+function statusTag(d){
+  var now=Date.now();
+  if(d.active===false) return "<span class='tag off'>已停用</span>";
+  if(d.expiresAt&&now>Number(d.expiresAt))
+    return "<span class='tag warnTag'>已過期</span>";
+  if(d.maxRedeem!=null&&(Number(d.redeemedCount)||0)>=Number(d.maxRedeem))
+    return "<span class='tag warnTag'>已兌換完</span>";
+  return "<span class='tag on'>啟用中</span>";
+}
+function renderList(data){
+  var box=el("codeList");
+  var codes=data&&typeof data==="object"?Object.keys(data):[];
+  if(!codes.length){
+    box.innerHTML="<div class='empty'>目前還沒有任何禮包碼，用左邊（手機在上方）的表單建立第一組。</div>";
+    return;
+  }
+  codes.sort(function(a,b){
+    return (Number(data[b]&&data[b].createdAt)||0)-(Number(data[a]&&data[a].createdAt)||0);
+  });
+  box.innerHTML=codes.map(function(code){
+    var d=data[code]||{};
+    var count=Math.max(0,Math.floor(Number(d.redeemedCount)||0));
+    var byCount=d.redeemedBy&&typeof d.redeemedBy==="object"
+      ?Object.keys(d.redeemedBy).length:0;
+    var off=d.active===false;
+    return "<div class='codeCard"+(off?" off":"")+"'>"+
+      "<div class='codeTop'><span class='codeName'>"+esc(code)+"</span>"+statusTag(d)+"</div>"+
+      "<div class='rewards'>"+rewardSummary(d.rewards)+"</div>"+
+      "<div class='meta'>已兌換 "+fmt(count)+" / "+
+        (d.maxRedeem!=null?fmt(d.maxRedeem):"不限")+" 次"+
+        (byCount!==count?"（兌換紀錄 "+fmt(byCount)+" 筆）":"")+
+        "<br>期限："+(d.expiresAt?fmtTime(d.expiresAt):"不限期")+
+        "　建立："+fmtTime(d.createdAt)+
+        (d.note?"<br>備註："+esc(d.note):"")+"</div>"+
+      "<div class='cardBtns'>"+
+        "<button type='button' class='ghostBtn' data-copy='"+esc(code)+"'>📋 複製碼</button>"+
+        "<button type='button' class='toggleBtn' data-toggle='"+esc(code)+"' data-on='"+(off?"1":"0")+"'>"+
+          (off?"▶ 啟用":"⏸ 停用")+"</button>"+
+        "<button type='button' class='delBtn' data-del='"+esc(code)+"'>🗑 刪除</button>"+
+      "</div></div>";
+  }).join("");
+}
+var loadingList=false;
+function renderListAndLock(data){ renderList(data); refreshAuthUI(); }
+function loadList(keepMsg){
+  if(loadingList) return;
+  loadingList=true;
+  if(!keepMsg) msg("listMsg","","");
+  dbFetch(DB_URL+".json").then(function(data){
+    renderListAndLock(data);
+  }).catch(function(err){
+    el("codeList").innerHTML="<div class='empty'>列表載入失敗，請檢查網路後按「重新整理」。</div>";
+    msg("listMsg","err","❌ 載入失敗："+(err&&err.message?err.message:err));
+  }).then(function(){ loadingList=false; });
+}
+el("refreshBtn").addEventListener("click",loadList);
+
+el("codeList").addEventListener("click",function(e){
+  var t=e.target;
+  var copyBtn=t.closest("[data-copy]");
+  var toggleBtn=t.closest("[data-toggle]");
+  var delBtn=t.closest("[data-del]");
+  if(copyBtn){
+    var code=copyBtn.getAttribute("data-copy");
+    var done=function(){ copyBtn.textContent="✅ 已複製"; };
+    if(navigator.clipboard&&navigator.clipboard.writeText){
+      navigator.clipboard.writeText(code).then(done).catch(function(){
+        copyBtn.textContent=code;
+      });
+    } else copyBtn.textContent=code;
+    setTimeout(function(){ copyBtn.textContent="📋 複製碼"; },1800);
+    return;
+  }
+  if(toggleBtn){
+    if(!isAdmin()){ msg("listMsg","err","🔒 請先以管理員信箱登入。"); return; }
+    var tCode=toggleBtn.getAttribute("data-toggle");
+    var turnOn=toggleBtn.getAttribute("data-on")==="1";
+    toggleBtn.disabled=true;
+    dbFetch(DB_URL+"/"+encodeURIComponent(tCode)+".json",
+      jsonOpts("PATCH",{active:turnOn})).then(function(){
+      msg("listMsg","ok","✅ 禮包碼「"+tCode+"」已"+(turnOn?"啟用":"停用")+"。");
+      loadList(true);
+    }).catch(function(err){
+      toggleBtn.disabled=false;
+      msg("listMsg","err","❌ 操作失敗："+(err&&err.message?err.message:err));
+    });
+    return;
+  }
+  if(delBtn){
+    if(!isAdmin()){ msg("listMsg","err","🔒 請先以管理員信箱登入。"); return; }
+    var dCode=delBtn.getAttribute("data-del");
+    if(delBtn.getAttribute("data-confirm")!=="1"){
+      delBtn.setAttribute("data-confirm","1");
+      delBtn.classList.add("confirm");
+      delBtn.textContent="⚠️ 確定刪除「"+dCode+"」？再點一次";
+      setTimeout(function(){
+        if(delBtn.isConnected){
+          delBtn.removeAttribute("data-confirm");
+          delBtn.classList.remove("confirm");
+          delBtn.textContent="🗑 刪除";
+        }
+      },4000);
+      return;
+    }
+    delBtn.disabled=true;
+    delBtn.textContent="刪除中…";
+    dbFetch(DB_URL+"/"+encodeURIComponent(dCode)+".json",{method:"DELETE"})
+      .then(function(){
+        msg("listMsg","ok","✅ 禮包碼「"+dCode+"」已刪除（含兌換紀錄）。");
+        loadList(true);
+      }).catch(function(err){
+        delBtn.disabled=false;
+        delBtn.removeAttribute("data-confirm");
+        delBtn.classList.remove("confirm");
+        delBtn.textContent="🗑 刪除";
+        msg("listMsg","err","❌ 刪除失敗："+(err&&err.message?err.message:err));
+      });
+  }
+});
+
+initAdminAuth();
+</script>
+</body>
+</html>
