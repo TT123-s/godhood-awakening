@@ -278,7 +278,7 @@ el("adminLogoutBtn").addEventListener("click",function(){
 });
 /* 禮包碼後台：直接以 fetch 操作 Firebase RTDB REST（giftCodes/{code}）。
    與遊戲前端共用同一份獎勵欄位定義，對照存檔 S：
-   gold/diamonds/divinity/classChangeCards/luckCards/godCards/shards[5]/items{...} */
+   gold/diamonds/divinity/classChangeCards/luckCards/advLuckCards/shards[5]/items{...} */
 var DB_URL="https://godhood-awakening-default-rtdb.asia-southeast1.firebasedatabase.app/giftCodes";
 var REWARD_FIELDS=[
   {key:"gold",label:"🪙 金幣"},
@@ -287,7 +287,7 @@ var REWARD_FIELDS=[
   {key:"divinity",label:"✨ 神力"},
   {key:"classChangeCards",label:"🎫 轉職卡"},
   {key:"luckCards",label:"🍀 幸運保護卡"},
-  {key:"godCards",label:"👑 神格保護卡"}];
+  {key:"advLuckCards",label:"🌟 進階幸運保護卡"}];
 var SHARD_NAMES=["翡翠神格碎片","幻狐神格碎片","雷霆神格碎片","骸骨神格碎片","涅槃神格碎片"];
 var SHARD_ICONS=["🟢","🟣","🔵","⚪","🔴"];
 var ITEM_FIELDS=[

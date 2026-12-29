@@ -203,6 +203,13 @@
         ".read": "auth != null && auth.uid === $uid",
         ".write": "auth != null && auth.uid === $uid"
       }
+    },
+    "leaderboard": {
+      ".read": true,
+      "$uid": {
+        ".write": "auth != null && auth.uid === $uid",
+        ".validate": "newData.hasChildren(['name','power','updatedAt']) && newData.child('name').isString() && newData.child('name').val().length <= 24 && newData.child('power').isNumber()"
+      }
     }
   }
 }
