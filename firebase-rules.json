@@ -31,7 +31,7 @@
         }
       },
       ".read": true,
-      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'"
+      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'abc0981658947@gmail.com'"
     },
     "chat": {
       "world": {
@@ -40,7 +40,7 @@
             ".validate": false
           },
           ".validate": "newData.hasChildren(['name', 'text', 'ts', 'uid'])",
-          ".write": "(auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL') || (auth != null && !data.exists() && newData.child('uid').val() === auth.uid)",
+          ".write": "(auth != null && auth.token.email_verified === true && auth.token.email === 'abc0981658947@gmail.com') || (auth != null && !data.exists() && newData.child('uid').val() === auth.uid)",
           "name": {
             ".validate": "newData.isString() && newData.val().length <= 16"
           },
@@ -91,7 +91,7 @@
           ".validate": "newData.isString() && newData.val().length <= 60"
         }
       },
-      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'"
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'abc0981658947@gmail.com'"
     },
     "friendCodes": {
       "$code": {
@@ -145,8 +145,8 @@
           ".write": "auth != null && newData.isNumber() && (!data.exists() ? newData.val() === 1 : newData.val() === data.val() + 1)"
         }
       },
-      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'",
-      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'REPLACE_WITH_ADMIN_EMAIL'"
+      ".read": "auth != null && auth.token.email_verified === true && auth.token.email === 'abc0981658947@gmail.com'",
+      ".write": "auth != null && auth.token.email_verified === true && auth.token.email === 'abc0981658947@gmail.com'"
     },
     "presence": {
       "$uid": {
