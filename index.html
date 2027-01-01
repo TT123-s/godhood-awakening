@@ -581,6 +581,28 @@
   #loadRetry { margin-top:12px; min-height:48px; padding:11px 34px; border-radius:12px; cursor:pointer;
     font:inherit; font-size:15px; font-weight:900; letter-spacing:.12em; color:#241a05;
     background:linear-gradient(180deg,#ffe9a8,#e8c56e); border:1px solid #fff3cf; }
+
+  /* ===== 特效第一批（2027-01-01）：Liquid Ether 流體背景 / Particle Text 粒子標題 /
+     Scrim+Grain / 選職卡 Stagger+Spring+Hairline ===== */
+  #fxFluid { position:absolute; inset:0; width:100%; height:100%; pointer-events:none;
+    mix-blend-mode:screen; opacity:.85; }
+  #loadScreen .fxScrim { position:absolute; inset:0; pointer-events:none;
+    background:linear-gradient(180deg, rgba(5,6,18,.55) 0%, rgba(5,6,18,.08) 34%,
+      rgba(5,6,18,.10) 58%, rgba(5,6,18,.78) 100%); }
+  #loadScreen .fxGrain { position:absolute; inset:0; pointer-events:none; opacity:.055;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2'/%3E%3C/filter%3E%3Crect width='140' height='140' filter='url(%23n)'/%3E%3C/svg%3E"); }
+  #fxTitleWrap { position:relative; }
+  #fxTitle { position:absolute; left:50%; top:50%; transform:translate(-50%,-50%);
+    pointer-events:none; }
+  #loadLogo.fxOn { color:transparent; background:none; filter:none; }
+  .clsChip { border:1px solid rgba(255,255,255,.14);
+    animation:clsSpring .55s cubic-bezier(.2,1.4,.35,1) both; }
+  .clsChips .clsChip:nth-child(1){animation-delay:.02s} .clsChips .clsChip:nth-child(2){animation-delay:.09s}
+  .clsChips .clsChip:nth-child(3){animation-delay:.16s} .clsChips .clsChip:nth-child(4){animation-delay:.23s}
+  .clsChips .clsChip:nth-child(5){animation-delay:.30s} .clsChips .clsChip:nth-child(6){animation-delay:.37s}
+  @keyframes clsSpring { from { opacity:0; transform:translateY(18px) scale(.92); }
+    60% { opacity:1; transform:translateY(-3px) scale(1.02); } to { opacity:1; transform:none; } }
+  @media (prefers-reduced-motion: reduce) { .clsChip { animation:none; } #fxFluid { display:none; } }
   @media (prefers-reduced-motion: reduce) {
     #loadEmblem,#loadRingOuter,#loadRingInner,#loadCrystal,#loadBar::after,#loadBar.indet { animation:none; }
     #loadScreen { transition:none; } #loadBar { transition:none; } #loadTip { transition:none; } }
@@ -594,6 +616,9 @@
 <div id="loadScreen" role="status" aria-label="載入中">
   <video id="loadVideo" autoplay muted loop playsinline preload="auto"></video>
   <div id="loadVideoShade"></div>
+  <canvas id="fxFluid"></canvas>
+  <div class="fxScrim"></div>
+  <div class="fxGrain"></div>
   <canvas id="loadCanvas"></canvas>
   <div id="loadInner">
     <div id="loadEmblem" aria-hidden="true">
@@ -631,7 +656,7 @@
         </g>
       </svg>
     </div>
-    <h1 id="loadLogo">神格覺醒</h1>
+    <div id="fxTitleWrap"><h1 id="loadLogo">神格覺醒</h1><canvas id="fxTitle"></canvas></div>
     <div id="loadSub">星界聖殿</div>
     <div id="loadBarWrap">
       <div id="loadBarOuter"><div id="loadBar"></div></div>
@@ -11350,6 +11375,81 @@ window.__game={get S(){ return S; },G:G,engine:engine,scene:scene,playerCol:play
   getHero:function(){ return hero; }};
 };
 setTimeout(function(){ window.__startGame(); },30);
+</script>
+
+<script>
+/* 特效第一批：Liquid Ether 流體背景＋Particle Text 粒子標題（載入畫面限定，
+   戰鬥不跑；減少動態偏好或低效能裝置自動停用，標題退回原本金字）。 */
+(function(){
+  var screen=document.getElementById('loadScreen'); if(!screen) return;
+  var reduced=window.matchMedia&&matchMedia('(prefers-reduced-motion: reduce)').matches;
+  if(reduced) return;
+  var coarse=window.matchMedia&&matchMedia('(pointer: coarse)').matches;
+  /* --- Liquid Ether：跟隨指標的流體色團（screen 疊加） --- */
+  var fc=document.getElementById('fxFluid'), fx=fc.getContext('2d');
+  var W=0,H=0,blobs=[],px=.5,py=.42,tx=.5,ty=.42,running=true,t0=performance.now();
+  var COLORS=['rgba(124,92,214,','rgba(56,189,248,','rgba(192,132,252,','rgba(232,197,110,'];
+  function sizeFluid(){ var d=Math.min(window.devicePixelRatio||1,1.5);
+    W=screen.clientWidth; H=screen.clientHeight;
+    fc.width=Math.max(2,W*d*.6); fc.height=Math.max(2,H*d*.6); }
+  sizeFluid(); addEventListener('resize',sizeFluid);
+  for(var i=0;i<(coarse?5:8);i++) blobs.push({a:Math.random()*6.28,r:.10+Math.random()*.16,
+    sp:.00016+Math.random()*.00022,c:COLORS[i%4],ph:Math.random()*6.28});
+  screen.addEventListener('pointermove',function(e){ tx=e.clientX/Math.max(1,W); ty=e.clientY/Math.max(1,H); },{passive:true});
+  function drawFluid(now){ if(!running) return;
+    px+=(tx-px)*.045; py+=(ty-py)*.045;
+    var w=fc.width,h=fc.height; fx.clearRect(0,0,w,h);
+    fx.globalCompositeOperation='lighter';
+    for(var i=0;i<blobs.length;i++){ var b=blobs[i],t=(now-t0)*b.sp+b.ph;
+      var cx=(px+Math.cos(t+b.a)*b.r)*w, cy=(py+Math.sin(t*1.3+b.a)*b.r*.8)*h;
+      var rad=(.20+.07*Math.sin(t*2+b.ph))*Math.max(w,h);
+      var g=fx.createRadialGradient(cx,cy,0,cx,cy,rad);
+      g.addColorStop(0,b.c+'0.34)'); g.addColorStop(1,b.c+'0)');
+      fx.fillStyle=g; fx.beginPath(); fx.arc(cx,cy,rad,0,6.283); fx.fill(); }
+    requestAnimationFrame(drawFluid); }
+  requestAnimationFrame(drawFluid);
+  /* --- Particle Text：金色粒子拼標題，指標靠近散開、點一下爆開再聚回 --- */
+  var logo=document.getElementById('loadLogo'), tc=document.getElementById('fxTitle'), tx2=tc.getContext('2d');
+  var parts=[],mx=-999,my=-999,built=false;
+  function buildTitle(){ var r=logo.getBoundingClientRect(); if(r.width<40) return false;
+    var fs=parseFloat(getComputedStyle(logo).fontSize), ls=fs*.22;
+    var pad=26, w=Math.ceil(r.width+pad*2), h=Math.ceil(r.height+pad*2);
+    tc.width=w; tc.height=h; tc.style.width=w+'px'; tc.style.height=h+'px';
+    var off=document.createElement('canvas'); off.width=w; off.height=h;
+    var o=off.getContext('2d'); o.font='900 '+fs+'px sans-serif';
+    o.textAlign='center'; o.textBaseline='middle'; o.fillStyle='#fff';
+    try{ o.letterSpacing=ls+'px'; }catch(e){}
+    o.fillText('神格覺醒',w/2+ls/2,h/2+2);
+    var data=o.getImageData(0,0,w,h).data, step=coarse?4:3; parts=[];
+    for(var y=0;y<h;y+=step) for(var x=0;x<w;x+=step)
+      if(data[(y*w+x)*4+3]>140) parts.push({hx:x,hy:y,x:x+(Math.random()-.5)*90,
+        y:y+(Math.random()-.5)*70,vx:0,vy:0,s:1.1+Math.random()*1.5,
+        c:Math.random()<.18?'#fff6dc':(Math.random()<.5?'#ffd97a':'#e8c56e')});
+    if(parts.length>2600) parts=parts.filter(function(_,i){return i%2===0;});
+    logo.classList.add('fxOn'); built=true; return true; }
+  function drawTitle(){ if(!running) return;
+    if(!built && !buildTitle()){ requestAnimationFrame(drawTitle); return; }
+    tx2.clearRect(0,0,tc.width,tc.height);
+    for(var i=0;i<parts.length;i++){ var p=parts[i];
+      var dx=p.x-mx,dy=p.y-my,d2=dx*dx+dy*dy;
+      if(d2<3600&&d2>1){ var d=Math.sqrt(d2),f=(60-d)/60*2.6; p.vx+=dx/d*f; p.vy+=dy/d*f; }
+      p.vx+=(p.hx-p.x)*.055; p.vy+=(p.hy-p.y)*.055; p.vx*=.82; p.vy*=.82;
+      p.x+=p.vx; p.y+=p.vy; tx2.fillStyle=p.c;
+      tx2.beginPath(); tx2.arc(p.x,p.y,p.s,0,6.283); tx2.fill(); }
+    requestAnimationFrame(drawTitle); }
+  requestAnimationFrame(drawTitle);
+  screen.addEventListener('pointermove',function(e){ var r=tc.getBoundingClientRect();
+    mx=e.clientX-r.left; my=e.clientY-r.top; },{passive:true});
+  screen.addEventListener('pointerdown',function(e){ var r=tc.getBoundingClientRect();
+    var cx=e.clientX-r.left,cy=e.clientY-r.top;
+    for(var i=0;i<parts.length;i++){ var p=parts[i],dx=p.x-cx,dy=p.y-cy,d=Math.sqrt(dx*dx+dy*dy)||1;
+      if(d<220){ var f=(220-d)/220*9; p.vx+=dx/d*f; p.vy+=dy/d*f; } } },{passive:true});
+  addEventListener('resize',function(){ built=false; logo.classList.remove('fxOn'); });
+  /* 載入畫面收起後停掉兩個迴圈，不佔戰鬥效能 */
+  new MutationObserver(function(){ if(screen.classList.contains('gone')||screen.classList.contains('hide'))
+    setTimeout(function(){ running=false; },900); })
+    .observe(screen,{attributes:true,attributeFilter:['class']});
+})();
 </script>
 </body>
 </html>
